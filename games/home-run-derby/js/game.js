@@ -900,8 +900,8 @@
     text(`${r.homeRuns}`, 385, 43, 30, met ? '#7dff9b' : '#ffd24a', 'right', 900);
     text(goal === null ? '/ –' : `/ ${goal}`, 393, 45, 20, '#cfd8e3', 'left', 700);
 
-    text('PITCHES LEFT', 580, 18, 12, '#9fb3c8');
-    text(`${M.pitchesRemaining(r)}`, 580, 43, 28, '#fff', 'center', 900);
+    text('PITCHES LEFT', 610, 18, 12, '#9fb3c8');
+    text(`${M.pitchesRemaining(r)}`, 610, 43, 28, '#fff', 'center', 900);
 
     text('LAST PITCH', 820, 18, 12, '#9fb3c8');
     fitText(g.lastPitchLabel, 820, 43, 280, 20, '#fff', 'center', 700);
