@@ -1206,10 +1206,20 @@
   function drawPause() {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(0, 0, W, H);
-    panel(W / 2 - 220, H / 2 - 150, 440, 300);
-    text('PAUSED', W / 2, H / 2 - 100, 44, '#fff', 'center', 900);
-    button(W / 2 - 150, H / 2 - 40, 300, 60, 'Resume', () => { paused = false; }, { primary: true });
-    button(W / 2 - 150, H / 2 + 40, 300, 60, g.versus ? 'Quit match' : 'Quit to pitcher select', quitRound);
+    // Pitcher Challenge can visit the Bat Shop mid-round; versus is wood bats only.
+    const shop = !g.versus;
+    const top = shop ? H / 2 - 190 : H / 2 - 150;
+    panel(W / 2 - 220, top, 440, shop ? 380 : 300);
+    text('PAUSED', W / 2, top + 50, 44, '#fff', 'center', 900);
+    button(W / 2 - 150, top + 110, 300, 60, 'Resume', () => { paused = false; }, { primary: true });
+    if (shop) button(W / 2 - 150, top + 190, 300, 60, `🏏 Bat Shop · ${g.bat.name}`, () => openShop('play'), { size: 20 });
+    button(W / 2 - 150, top + (shop ? 270 : 190), 300, 60, g.versus ? 'Quit match' : 'Quit to pitcher select', quitRound);
+  }
+
+  // Back from the Bat Shop to a paused round: swing whatever bat is now in use.
+  function leaveShop() {
+    if (shopReturn === 'play' && g && !g.versus) g.bat = M.getBat(C, save.bat);
+    screen = shopReturn;
   }
 
   // Simple overhead view of the batted ball's flight.
@@ -1501,8 +1511,11 @@
     const sel = C.bats[shopIndex];
     if (shopFlash && frameReal - shopFlash.at < 3) fitText(shopFlash.text, W / 2, y + ch + 30, W - 440, 26, '#7dff9b', 'center', 900);
     else fitText(`${sel.name}: ${sel.blurb}`, W / 2, y + ch + 30, W - 440, 18, '#c4d0de', 'center', 600);
-    button(30, H - 72, 160, 50, '← Back', () => { screen = shopReturn; }, { size: 20 });
-    text('Arrow keys + Enter also work', W - 30, H - 47, 15, 'rgba(255,255,255,0.5)', 'right', 500);
+    button(30, H - 72, 200, 50, shopReturn === 'play' ? '← Back to game' : '← Back', leaveShop, { size: 20 });
+    // Mid-round, this round's points aren't banked yet.
+    const pending = shopReturn === 'play' && g ? g.round.points : 0;
+    if (pending) text(`+${pending.toLocaleString()} pts from this round get added when it ends`, W - 30, H - 47, 15, '#9fd3ff', 'right', 600);
+    else text('Arrow keys + Enter also work', W - 30, H - 47, 15, 'rgba(255,255,255,0.5)', 'right', 500);
   }
 
   // Pitcher Challenge, step 1: pick a roster. Each card shows that ladder's progress.
@@ -1971,6 +1984,7 @@
       else if (k === 'n' || k === 'N' || k === 'Enter') { if (paused) paused = false; else requestNext(); }
       else if (k === 'Escape' || k === 'p' || k === 'P') paused = !paused;
       else if (paused && (k === 'q' || k === 'Q')) quitRound();
+      else if (paused && !g.versus && (k === 'b' || k === 'B')) openShop('play');
     } else if (screen === 'title') {
       if (k === 'Enter' || k === ' ') { match = null; screen = 'roster'; }
     } else if (screen === 'roster') {
@@ -2001,7 +2015,7 @@
       if (k === 'ArrowRight') shopIndex = Math.min(C.bats.length - 1, shopIndex + 1);
       else if (k === 'ArrowLeft') shopIndex = Math.max(0, shopIndex - 1);
       else if (k === 'Enter' || k === ' ') shopAction(shopIndex);
-      else if (k === 'Escape') screen = shopReturn;
+      else if (k === 'Escape') leaveShop();
     } else if (screen === 'results') {
       if (k === 'Enter' || k === ' ') newGame(g.rosterId, g.outcome.passed && g.level + 1 < save.unlocked[g.rosterId] ? g.level + 1 : g.level);
       else if (k === 'Escape') screen = 'select';

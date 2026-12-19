@@ -145,7 +145,7 @@ const CONFIG = {
   //   rank         (Hall of Fame) all-time rank shown on the card, 1 = greatest
   //   arsenal      pitch, speed, and how often it's thrown (weights are relative)
   rosters: [
-    { id: 'current', name: 'Current MLB', short: 'MLB', blurb: "Today's best arms", badge: 'CURRENT MLB CHAMPION', pitchers: [
+    { id: 'current', name: "Today's Aces", short: 'ACES', blurb: 'Start here, then take on the legends.', badge: "TODAY'S ACES CHAMPION", pitchers: [
         { id: 'webb', name: 'Logan Webb', throws: 'R', target: 10,
           tempo: 1.30, movement: 0.45, spread: 0.45, previewFuzzIn: 0,
           arsenal: [
@@ -296,7 +296,7 @@ const CONFIG = {
   //   face: 'round', nose: 'big'   optional
   looks: {
     default:   { skin: '#e8b98f', hair: '#3b2a1e', hairStyle: 'short', facial: 'none', cap: '#2b3a55', trim: '#2b3a55', build: 1, height: 1 },
-    // Current MLB
+    // Today's Aces
     webb:      { skin: '#f1c7a5', hair: '#4a2f1c', hairStyle: 'short', facial: 'beard', cap: '#1b1b1b', trim: '#fd5a1e', build: 1.05, height: 1.02 },          // Giants
     sale:      { skin: '#f3cfb0', hair: '#3b2a1e', hairStyle: 'short', facial: 'stubble', cap: '#13274f', trim: '#ce1141', build: 0.82, height: 1.04 },       // Braves
     yamamoto:  { skin: '#eac39d', hair: '#141414', hairStyle: 'short', facial: 'none', cap: '#005a9c', trim: '#005a9c', build: 0.9, height: 0.97 },          // Dodgers

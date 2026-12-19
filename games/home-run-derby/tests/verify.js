@@ -40,7 +40,7 @@ const hof = CONFIG.rosters.find((r) => r.id === 'hof');
 section('Config sanity');
 const ladders = CONFIG.rosters.filter((r) => !r.hidden);
 const bonus = CONFIG.rosters.find((r) => r.hidden);
-check('two ladders (Current MLB, Hall of Fame) plus a hidden bonus round', ladders.length === 2 && !!current && !!hof && !!bonus);
+check('two ladders (Today\'s Aces, Hall of Fame) plus a hidden bonus round', ladders.length === 2 && !!current && !!hof && !!bonus);
 check('the bonus round is The Babe, unlocked by beating the Hall of Fame',
   bonus.unlockedBy === 'hof' && bonus.pitchers.length === 1 && bonus.pitchers[0].nickname === 'The Babe');
 check('pitcher ids are unique across rosters (best scores are keyed by id)',
@@ -212,10 +212,10 @@ section('Progress');
   check('missing the target does not unlock level 2', !res.passed && res.save.unlocked.current === 1 && res.save.best.webb === 9);
   res = M.applyRoundToSave(CONFIG, res.save, 'current', 0, mk(10, 405));
   check('hitting the target unlocks level 2', res.passed && res.unlockedNew && res.save.unlocked.current === 2);
-  check('unlocking a Current MLB level leaves the Hall of Fame ladder alone', res.save.unlocked.hof === 1);
+  check('unlocking a Today\'s Aces level leaves the Hall of Fame ladder alone', res.save.unlocked.hof === 1);
   check('best score and longest HR are kept per pitcher', res.save.best.webb === 10 && res.save.longest.webb === 410);
   res = M.applyRoundToSave(CONFIG, { ...res.save, unlocked: { ...res.save.unlocked, current: 8 } }, 'current', 7, mk(6, 440));
-  check('6 against Skubal wins Current MLB only', res.wonGame && res.save.champion.current && !res.save.champion.hof);
+  check('6 against Skubal wins Today\'s Aces only', res.wonGame && res.save.champion.current && !res.save.champion.hof);
   res = M.applyRoundToSave(CONFIG, res.save, 'hof', 0, mk(10, 420));
   check('Hall of Fame has its own ladder', res.save.unlocked.hof === 2 && res.save.best.koufax === 10);
   res = M.applyRoundToSave(CONFIG, { ...res.save, unlocked: { ...res.save.unlocked, hof: 8 } }, 'hof', 7, mk(6, 450));
@@ -227,21 +227,21 @@ section('The bonus round stays hidden until the Hall of Fame is beaten');
   let save = M.defaultSave(CONFIG);
   check('hidden at the start', !M.rosterAvailable(CONFIG, save, 'babe') && M.availableRosters(CONFIG, save).map((r) => r.id).join() === 'current,hof');
   save = { ...save, champion: { ...save.champion, current: true } };
-  check('still hidden after beating Current MLB only', !M.rosterAvailable(CONFIG, save, 'babe'));
+  check('still hidden after beating Today\'s Aces only', !M.rosterAvailable(CONFIG, save, 'babe'));
   const res = M.applyRoundToSave(CONFIG, { ...save, unlocked: { ...save.unlocked, hof: 8 } }, 'hof', 7, { homeRuns: 6, longestHR: 430 });
   check('appears after beating Walter Johnson', res.wonGame && M.rosterAvailable(CONFIG, res.save, 'babe'));
   const beat = M.applyRoundToSave(CONFIG, res.save, 'babe', 0, { homeRuns: 3, longestHR: 455 });
   check('3 home runs off The Babe earns the bonus title', beat.passed && beat.wonGame && beat.save.champion.babe && beat.save.best.ruth === 3);
-  check('a stored save pointing at a hidden roster falls back to Current MLB', M.normalizeSave(CONFIG, { roster: 'babe' }).roster === 'current');
+  check('a stored save pointing at a hidden roster falls back to Today\'s Aces', M.normalizeSave(CONFIG, { roster: 'babe' }).roster === 'current');
 }
 
 section('Saved progress from before rosters is kept');
 {
   const old = { unlocked: 3, best: { webb: 12, sale: 10, yamamoto: 4 }, longest: { webb: 447 }, champion: false };
   const s = M.normalizeSave(CONFIG, old);
-  check('old unlocks become Current MLB unlocks', s.unlocked.current === 3 && s.unlocked.hof === 1);
+  check('old unlocks become Today\'s Aces unlocks', s.unlocked.current === 3 && s.unlocked.hof === 1);
   check('old best scores and longest HRs are kept', s.best.webb === 12 && s.best.yamamoto === 4 && s.longest.webb === 447);
-  check('old champion flag maps to Current MLB', M.normalizeSave(CONFIG, { ...old, unlocked: 8, champion: true }).champion.current === true);
+  check('old champion flag maps to Today\'s Aces', M.normalizeSave(CONFIG, { ...old, unlocked: 8, champion: true }).champion.current === true);
   check('a new-format save round-trips unchanged', JSON.stringify(M.normalizeSave(CONFIG, JSON.parse(JSON.stringify(s)))) === JSON.stringify(s));
   check('garbage or missing saves fall back to a fresh start', M.normalizeSave(CONFIG, null).unlocked.current === 1 && M.normalizeSave(CONFIG, 'x').unlocked.hof === 1);
   check('unlocks are clamped to the ladder', M.normalizeSave(CONFIG, { unlocked: 99 }).unlocked.current === 8 && M.normalizeSave(CONFIG, { unlocked: { hof: -3 } }).unlocked.hof === 1);
@@ -270,7 +270,7 @@ section('Difficulty (simulated batter, see tests/difficulty.js)');
     ['beginner', 'average', 'good'].every((k) => babe[k] < hardestLadder(k)));
   check(`The Babe is almost impossible: even a good player averages well under ${babe.target} (${babe.good.toFixed(2)})`, babe.good < babe.target / 2);
   check('...but not literally impossible', babe.good > 0.3);
-  check('every Hall of Fame level is harder than the same Current MLB level',
+  check('every Hall of Fame level is harder than the same Today\'s Aces level',
     hofRows.every((row, i) => row.average < cur[i].average && row.good < cur[i].good),
     hofRows.map((row, i) => `L${i + 1} ${row.average.toFixed(1)} vs ${cur[i].average.toFixed(1)}`).join(', '));
 }

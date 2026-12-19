@@ -10,14 +10,14 @@ calls for the next one sooner.
   target to unlock the next one. The round ends early, as a loss, once the
   pitches left can't reach the target (`round.endWhenOutOfReach`). Each roster
   is its own 8-level ladder with its own progress and champion title:
-  - **Current MLB**: Logan Webb up to Tarik Skubal.
+  - **Today's Aces**: today's MLB pitchers, Logan Webb up to Tarik Skubal.
   - **Hall of Fame**: the greatest of all time, ranked, with #1 as the final
     boss: Sandy Koufax (#8), Lefty Grove, Christy Mathewson, Cy Young, Randy
     Johnson, Greg Maddux, Pedro Martinez, and Walter Johnson (#1). Speeds for
     pitchers from before radar guns are estimates.
 
   Progress and best scores are saved. Saves from before rosters existed count
-  as Current MLB progress.
+  as Today's Aces progress.
 
   **Spoiler:** beating the Hall of Fame unlocks a hidden bonus round against
   Babe Ruth, "The Babe" (an ace lefty before he was a slugger). He gives no
@@ -26,13 +26,15 @@ calls for the next one sooner.
   `js/config.js` (`hidden: true`, `unlockedBy: 'hof'`).
 - **Points and bats** (Pitcher Challenge): every home run earns points, more
   the farther it goes (330 ft ≈ 10, 450 ft ≈ 34). You keep them even if you
-  lose the round. Spend them in the **Bat Shop** (pitcher select screen, or
-  press B) on five upgrades, bought in order: Marucci CATX, Louisville
-  Slugger, Rawlings Icon, Easton Hype Fire, and Soldier Tank. Each one has a
-  bigger barrel (harder to whiff), a more forgiving sweet spot, and more power,
-  and looks flashier than the last. Metal bats ping instead of crack. Swing any
-  bat you own. The best bat turns roughly 5 home runs into 10 against a final
-  boss, but timing windows never change, and The Babe stays out of reach.
+  lose the round. Spend them in the **Bat Shop** (pitcher select screen, the
+  pause menu mid-round, or press B) on five upgrades, bought in order:
+  Marucci CATX, Louisville Slugger, Rawlings Icon, Easton Hype Fire, and
+  Soldier Tank. A bat bought mid-round is in your hands when you resume. Each
+  one has a bigger barrel (harder to whiff), a more forgiving sweet spot, and
+  more power, and looks flashier than the last. Metal bats ping instead of
+  crack. Swing any bat you own. The best bat turns roughly 5 home runs into 10
+  against a final boss, but timing windows never change, and The Babe stays
+  out of reach.
 - **Player vs Player**: 2–4 players (`versus.maxPlayers`) enter their names and
   pick a pitcher (any from either roster, unlocked or not) and how many pitches each
   player gets (5 to 25 in steps of 5, `versus.pitchCountStep`). Each player bats
@@ -149,7 +151,7 @@ batter (beginner, average, good) swings at thousands of pitches and it prints
 expected home runs per round for every pitcher. It's a model, so use it to
 compare pitchers, then confirm by playing. `tests/verify.js` uses it to check
 that each ladder gets harder level by level, that every Hall of Fame level is
-harder than the same Current MLB level, that a beginner can beat level 1, and
+harder than the same Today's Aces level, that a beginner can beat level 1, and
 that only a good player beats the final bosses.
 
 Progress is saved in localStorage. Use **Reset progress** on the pitcher select

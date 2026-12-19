@@ -60,6 +60,6 @@ add a game.
 - Home Run Derby difficulty: `node games/home-run-derby/tests/difficulty.js` prints
   expected home runs per pitcher from a simulated batter. After changing pitchers
   or hitting numbers, keep the ladders getting harder level by level and Hall of
-  Fame harder than Current MLB (`tests/verify.js` checks this). The model
+  Fame harder than Today's Aces (`tests/verify.js` checks this). The model
   overrates real players, so anchor tuning on Logan Webb as he is today.
 - Put scratch scripts and screenshots outside the repo.

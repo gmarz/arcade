@@ -318,7 +318,7 @@
 
   // Brings any stored save up to the current format. The first version had one
   // ladder: `unlocked` was a number and `champion` a boolean; both belong to
-  // the first roster (the current MLB pitchers).
+  // the first roster (Today's Aces, the current MLB pitchers).
   function normalizeSave(cfg, raw) {
     const save = defaultSave(cfg);
     if (!raw || typeof raw !== 'object') return save;
