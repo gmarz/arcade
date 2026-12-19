@@ -207,16 +207,14 @@
   }
 
   // ------------------------------------------------------------------ round
-  // A round is 25 pitches or 2:00 on the clock, whichever comes first. The clock
-  // starts on the first pitch. A pitch that's already thrown when time runs out
-  // still resolves and counts. `now` is any monotonic time in seconds.
+  // A round is a fixed number of pitches (25, or a Player vs Player choice).
+  // There's no clock: the round ends once the last pitch has been thrown and
+  // resolved.
 
   // maxPitches overrides the configured round length (used by Player vs Player).
   function createRound(cfg, maxPitches) {
     return {
       maxPitches: maxPitches || cfg.round.maxPitches,
-      timeLimit: cfg.round.timeLimitSec,
-      clockStart: null,
       pitchesThrown: 0,
       pitchesResolved: 0,
       inPlay: false,
@@ -228,28 +226,22 @@
     };
   }
 
-  function timeRemaining(round, now) {
-    if (round.clockStart === null) return round.timeLimit;
-    return Math.max(0, round.timeLimit - (now - round.clockStart));
-  }
-
   function pitchesRemaining(round) {
     return round.maxPitches - round.pitchesThrown;
   }
 
-  function canPitch(round, now) {
-    return !round.over && !round.inPlay && round.pitchesThrown < round.maxPitches && timeRemaining(round, now) > 0;
+  function canPitch(round) {
+    return !round.over && !round.inPlay && round.pitchesThrown < round.maxPitches;
   }
 
-  function startPitch(round, now) {
-    if (!canPitch(round, now)) return false;
-    if (round.clockStart === null) round.clockStart = now;
+  function startPitch(round) {
+    if (!canPitch(round)) return false;
     round.pitchesThrown++;
     round.inPlay = true;
     return true;
   }
 
-  function resolvePitch(round, now, result) {
+  function resolvePitch(round, result) {
     if (!round.inPlay) return;
     round.inPlay = false;
     round.pitchesResolved++;
@@ -259,13 +251,13 @@
       round.longestHR = Math.max(round.longestHR, result.distance);
     }
     if (result.fair) round.longestBall = Math.max(round.longestBall, result.distance);
-    updateRound(round, now);
+    updateRound(round);
   }
 
-  // Marks the round over once nothing is in play and pitches or time are used up.
-  function updateRound(round, now) {
+  // Marks the round over once every pitch has been thrown and nothing is in play.
+  function updateRound(round) {
     if (round.over || round.inPlay) return round.over;
-    if (round.pitchesThrown >= round.maxPitches || timeRemaining(round, now) <= 0) round.over = true;
+    if (round.pitchesThrown >= round.maxPitches) round.over = true;
     return round.over;
   }
 
@@ -355,7 +347,7 @@
     rankPlayers,
     makeRng, pickPitchType, flightTime, generatePitch, ballPosition,
     fenceDistance, carryDistance, hangTime, evaluateSwing, takenPitch, describeResult,
-    createRound, timeRemaining, pitchesRemaining, canPitch, startPitch, resolvePitch, updateRound,
+    createRound, pitchesRemaining, canPitch, startPitch, resolvePitch, updateRound,
     getRoster, defaultSave, normalizeSave, applyRoundToSave,
   };
 

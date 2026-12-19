@@ -5,14 +5,13 @@
 // =============================================================================
 const CONFIG = {
   round: {
-    maxPitches: 25,          // pitches per round
-    timeLimitSec: 120,       // round clock (starts on the first pitch)
+    maxPitches: 25,          // pitches per round (there's no clock)
   },
 
   pacing: {
     introSec: 1.6,           // "get ready" pause before the first pitch
     windupSec: 0.9,          // pitcher windup before the ball is released
-    autoNextSec: 0.9,        // pause before the next pitch is thrown automatically
+    autoNextSec: 0.9,        // pause before the next pitch is thrown automatically (N skips it)
     afterMissSec: 0.45,      // how long a missed ball keeps travelling before the pitch resolves
     contactHoldSec: 0.35,    // batter-view beat after contact before cutting to the field view
     flightPlaybackSpeed: 2.4,// field-view animation speed (higher = shorter cutaway)

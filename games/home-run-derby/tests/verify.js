@@ -133,62 +133,28 @@ check('Fence is 330 ft down the lines', Math.round(M.fenceDistance(CONFIG, 45)) 
 check('Fence is 400 ft to center', Math.round(M.fenceDistance(CONFIG, 0)) === 400);
 
 // ------------------------------------------------------------------ rounds
-section('Round ends at 25 pitches');
+section('Round ends at 25 pitches (no clock)');
 {
   const r = M.createRound(CONFIG);
-  let t = 5;
   let thrown = 0;
-  while (M.canPitch(r, t)) {
-    M.startPitch(r, t);
+  while (M.canPitch(r)) {
+    M.startPitch(r);
     thrown++;
-    M.resolvePitch(r, t + 1, M.takenPitch());
-    t += 2; // 25 pitches take 50 s, well under the clock
+    M.resolvePitch(r, M.takenPitch());
   }
   check('exactly 25 pitches are thrown', thrown === 25 && r.pitchesThrown === 25);
   check('round is over after the 25th pitch resolves', r.over === true);
-  check('time was still left on the clock', M.timeRemaining(r, t) > 0);
-  check('a 26th pitch is refused', M.startPitch(r, t) === false && r.pitchesThrown === 25);
+  check('a 26th pitch is refused', M.startPitch(r) === false && r.pitchesThrown === 25);
+  check('rounds have no clock', !('timeLimit' in r) && !('clockStart' in r) && CONFIG.round.timeLimitSec === undefined);
 }
 {
   const r = M.createRound(CONFIG);
-  for (let i = 0; i < 24; i++) { M.startPitch(r, i); M.resolvePitch(r, i + 0.5, M.takenPitch()); }
-  M.startPitch(r, 30);
-  check('round is not over while the 25th pitch is still in play', M.updateRound(r, 31) === false);
-  M.resolvePitch(r, 32, { homeRun: true, fair: true, distance: 420 });
+  for (let i = 0; i < 24; i++) { M.startPitch(r); M.resolvePitch(r, M.takenPitch()); }
+  check('round is not over before the 25th pitch, however long it takes', M.updateRound(r) === false && M.canPitch(r));
+  M.startPitch(r);
+  check('round is not over while the 25th pitch is still in play', M.updateRound(r) === false);
+  M.resolvePitch(r, { homeRun: true, fair: true, distance: 420 });
   check('a home run on the 25th pitch counts', r.over && r.homeRuns === 1);
-}
-
-section('Round ends at 2:00');
-{
-  const r = M.createRound(CONFIG);
-  check('clock shows 2:00 before the first pitch', M.timeRemaining(r, 1000) === 120);
-  const start = 50;
-  check('first pitch starts the clock', M.startPitch(r, start) && r.clockStart === start);
-  M.resolvePitch(r, start + 2, M.takenPitch());
-  // Slow pitches every 10 s: the clock should end the round before 25 pitches.
-  let t = start + 10;
-  while (M.canPitch(r, t)) {
-    M.startPitch(r, t);
-    M.resolvePitch(r, t + 2, M.takenPitch());
-    t += 10;
-  }
-  check(`clock ran out before 25 pitches (${r.pitchesThrown} thrown)`, r.pitchesThrown < 25 && r.pitchesThrown === 12);
-  check('round is not over at 1:59 with nothing in play', M.updateRound(r, start + 119) === false);
-  check('round is over at 2:00 (game checks every frame)', M.updateRound(r, start + 120) && r.over && M.timeRemaining(r, start + 120) === 0);
-}
-{
-  const r = M.createRound(CONFIG);
-  M.startPitch(r, 0);
-  M.resolvePitch(r, 1, M.takenPitch());
-  check('a pitch can start at 1:59.9', M.startPitch(r, 119.9));
-  check('round is not over while that ball is in flight at 0:00', M.updateRound(r, 121) === false && !r.over);
-  M.resolvePitch(r, 123, { homeRun: true, fair: true, distance: 401 });
-  check('the ball in flight at 0:00 still counts as a home run', r.homeRuns === 1 && r.longestHR === 401);
-  check('round is over once that ball lands', r.over);
-  const r2 = M.createRound(CONFIG);
-  M.startPitch(r2, 0);
-  M.resolvePitch(r2, 1, M.takenPitch());
-  check('no new pitch at exactly 2:00', M.startPitch(r2, 120) === false && M.updateRound(r2, 120) === true);
 }
 
 section('Progress');
@@ -269,7 +235,7 @@ section('Player vs Player standings');
   check('nobody homering is a tie', r.winners.length === 2);
   const short = M.createRound(CONFIG, 10);
   let thrown = 0;
-  for (let t = 0; M.canPitch(short, t); t += 2) { M.startPitch(short, t); M.resolvePitch(short, t + 1, M.takenPitch()); thrown++; }
+  while (M.canPitch(short)) { M.startPitch(short); M.resolvePitch(short, M.takenPitch()); thrown++; }
   check('a 10-pitch versus round ends after 10 pitches', thrown === 10 && short.over);
   check('rounds default to the configured length', M.createRound(CONFIG).maxPitches === CONFIG.round.maxPitches);
   check(`max players (${CONFIG.versus.maxPlayers}) is at least min players (${CONFIG.versus.minPlayers})`, CONFIG.versus.maxPlayers >= CONFIG.versus.minPlayers && CONFIG.versus.minPlayers >= 2);

@@ -510,8 +510,8 @@
   }
 
   function beginPitch() {
-    if (!M.startPitch(g.round, time)) {
-      if (M.updateRound(g.round, time)) setPhase('end');
+    if (!M.startPitch(g.round)) {
+      if (M.updateRound(g.round)) setPhase('end');
       return;
     }
     g.pitch = M.generatePitch(C, g.pitcher, Math.random);
@@ -525,7 +525,7 @@
   function resolveCurrent(result) {
     g.last = { pitch: g.pitch, sweet: g.swing ? g.swing.sweet : null, result };
     if (!g.crossed) g.lastPitchLabel = pitchLabel(g.pitch);
-    M.resolvePitch(g.round, time, result);
+    M.resolvePitch(g.round, result);
     setPhase(g.round.over ? 'end' : 'ready');
   }
 
@@ -598,7 +598,7 @@
     if (screen !== 'play' || paused) return;
     const P = C.pacing;
     const age = time - g.phaseStart;
-    if (g.phase !== 'end' && M.updateRound(g.round, time) && !g.round.inPlay) setPhase('end');
+    if (g.phase !== 'end' && M.updateRound(g.round) && !g.round.inPlay) setPhase('end');
 
     switch (g.phase) {
       case 'intro':
@@ -704,11 +704,6 @@
 
   // ------------------------------------------------------------- play screen
 
-  function fmtClock(sec) {
-    const s = Math.ceil(sec);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  }
-
   function drawPlay() {
     if (g.phase === 'flight') {
       drawFieldView();
@@ -719,8 +714,7 @@
     if (g.phase === 'end') {
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.fillRect(0, 0, W, H);
-      const timeUp = g.round.pitchesThrown < g.round.maxPitches;
-      text(timeUp ? "TIME'S UP" : 'ROUND OVER', W / 2, H / 2 - 20, 72, '#fff', 'center', 900);
+      text('ROUND OVER', W / 2, H / 2 - 20, 72, '#fff', 'center', 900);
       text(`${g.round.homeRuns} home run${g.round.homeRuns === 1 ? '' : 's'}`, W / 2, H / 2 + 45, 32, '#ffd24a');
     }
     if (paused) drawPause();
@@ -902,15 +896,11 @@
     text(`${r.homeRuns}`, 385, 43, 30, met ? '#7dff9b' : '#ffd24a', 'right', 900);
     text(goal === null ? '/ –' : `/ ${goal}`, 393, 45, 20, '#cfd8e3', 'left', 700);
 
-    text('PITCHES LEFT', 540, 18, 12, '#9fb3c8');
-    text(`${M.pitchesRemaining(r)}`, 540, 43, 28, '#fff', 'center', 900);
+    text('PITCHES LEFT', 580, 18, 12, '#9fb3c8');
+    text(`${M.pitchesRemaining(r)}`, 580, 43, 28, '#fff', 'center', 900);
 
-    const tr = M.timeRemaining(r, time);
-    text('CLOCK', 670, 18, 12, '#9fb3c8');
-    text(fmtClock(tr), 670, 43, 28, tr <= 15 && r.clockStart !== null ? '#ff8a7a' : '#fff', 'center', 900);
-
-    text('LAST PITCH', 850, 18, 12, '#9fb3c8');
-    fitText(g.lastPitchLabel, 850, 43, 220, 20, '#fff', 'center', 700);
+    text('LAST PITCH', 820, 18, 12, '#9fb3c8');
+    fitText(g.lastPitchLabel, 820, 43, 280, 20, '#fff', 'center', 700);
 
     // Pause and mute
     button(W - 128, 12, 52, 40, '❚❚', () => { paused = !paused; }, { size: 18 });
@@ -1052,7 +1042,7 @@
     text(`${C.versus.minPlayers}–${C.versus.maxPlayers} players · most home runs wins`, W / 2 + 190, 412, 17, '#c4d0de', 'center', 600);
     const lines = [
       'Every pitch is hittable. Only home runs count.',
-      '25 pitches or 2:00 on the clock, whichever comes first.',
+      '25 pitches per round. Press N to call for the next pitch sooner.',
       'Aim the sweet spot with the mouse (or drag on touch). Click, tap, or Space to swing.',
       'Early pulls the ball, late pushes it. Under the ball pops it up, over it hits a grounder.',
     ];
@@ -1604,7 +1594,7 @@
     frameReal = now;
     update(dt);
     // Music runs from the first pitch until the round ends, and pauses with the game.
-    Sound.setMusic(screen === 'play' && !!g && !paused && g.round.clockStart !== null && g.phase !== 'end', g);
+    Sound.setMusic(screen === 'play' && !!g && !paused && g.round.pitchesThrown > 0 && g.phase !== 'end', g);
 
     buttons = [];
     ctx.clearRect(0, 0, W, H);

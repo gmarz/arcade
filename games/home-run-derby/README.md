@@ -1,7 +1,8 @@
 # Home Run Derby Pro 2027
 
-A browser home run derby. You're always the batter. You get 25 pitches or 2:00
-on the clock, whichever runs out first, and only home runs count.
+A browser home run derby. You're always the batter. You get 25 pitches and
+only home runs count. There's no clock: pitches come automatically, and N
+calls for the next one sooner.
 
 ## Modes
 
@@ -59,7 +60,7 @@ node tests/verify.js
 This checks that a perfect swing is a home run against every pitcher (2,000
 pitches each), that swings 90+ ms early or late never are, that early pulls,
 late goes the other way, under is a pop-up, and over is a grounder, that a round
-ends at 25 pitches or at 2:00 (a ball already in flight at 0:00 still counts),
+ends after 25 pitches (and not before, however long it takes),
 that unlocking works, and that Player vs Player standings and tiebreaks rank
 correctly.
 
@@ -109,7 +110,7 @@ Other useful knobs:
 - `hit.latencyCompSec`: if most of your swings read "late" even when they
   feel on time, raise it a little (your display or input adds lag).
 - `pacing.*`: windup length, delay between pitches, and how long the flight
-  cutaway lasts. These affect how many pitches fit in 2:00.
+  cutaway lasts, which set how long a round takes.
 - `park.lineFt` / `park.centerFt`: fence distances.
 - `music.*`: background music on/off, volume, tempo, and how much it dips
   while the crowd cheers. The music is an original 80s arena-rock loop
