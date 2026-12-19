@@ -96,8 +96,8 @@ same result.
    a mouse).
 3. `hit.timingPenalty` (lower) and `hit.foulWindowSec` (higher) widen the
    timing window for home runs.
-4. Per pitcher: raise `tempo`, lower `movement` and `spread`, or set
-   `revealPitch: true`.
+4. Per pitcher: raise `tempo`, or lower `movement`, `spread`, or
+   `previewFuzzIn`.
 5. A pitcher's `target` (under `rosters` in `js/config.js`) lowers the home run
    requirement. To change or reorder a roster, edit its `pitchers` list.
 

@@ -5,8 +5,8 @@
 //
 // It's a model, not a person: use it to compare pitchers and check that each
 // ladder gets harder, then confirm by playing. The batter:
-//   - Timing: expects the average speed of the pitcher's mix (or the revealed
-//     pitch's speed), then corrects by watching the ball. Less time to watch
+//   - Timing: expects the average speed of the pitcher's mix, then corrects
+//     by watching the ball. Less time to watch
 //     after reacting means less correction, so faster pitchers and bigger
 //     speed gaps cause bigger timing errors. Plus motor noise.
 //   - Aim: with the location preview, aims at the preview's center (exact on
@@ -38,8 +38,7 @@ function expectedHomeRuns(cfg, pitcher, skill, rng, pitches = 6000) {
   for (let i = 0; i < pitches; i++) {
     const pitch = M.generatePitch(cfg, pitcher, rng);
     const flight = pitch.flightTime;
-    const typeMph = pitcher.arsenal.find((a) => a.type === pitch.typeKey).mph;
-    const expected = pitcher.revealPitch ? M.flightTime(cfg, pitcher, typeMph) : meanFlight;
+    const expected = meanFlight; // the pitch type isn't shown until after the pitch
     const watch = Math.max(0, flight - skill.reactSec);
     const corrected = 1 - Math.exp(-watch / 0.30);
     const timingErr = (1 - corrected) * (expected - flight) + gauss(rng) * skill.timingSec * (0.85 / Math.max(0.5, flight));

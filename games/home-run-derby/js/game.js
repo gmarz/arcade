@@ -728,10 +728,12 @@
     else if (g.releaseAt && time - g.releaseAt < 1.4) w = 1 + (time - g.releaseAt) / 0.8;
     drawPitcher(w, g.pitcher.throws);
 
-    // Pitch type callout on reveal levels
-    if (p && g.pitcher.revealPitch && (g.phase === 'windup' || g.phase === 'pitch')) {
-      panel(W / 2 - 110, 150, 220, 40, 'rgba(8,16,28,0.7)');
-      text(p.typeName.toUpperCase(), W / 2, 171, 22, '#9fd3ff');
+    // Pitch type and speed, shown only once the pitch has crossed the plate.
+    const shown = (g.phase === 'pitch' && g.crossed) || g.phase === 'contact' ? p
+      : (g.phase === 'ready' || g.phase === 'end') && g.last ? g.last.pitch : null;
+    if (shown) {
+      panel(W / 2 - 150, 150, 300, 40, 'rgba(8,16,28,0.7)');
+      text(`${shown.typeName.toUpperCase()} · ${Math.round(shown.mph)} MPH`, W / 2, 171, 22, '#9fd3ff');
     }
 
     drawZone();
