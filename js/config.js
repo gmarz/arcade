@@ -54,6 +54,13 @@ const CONFIG = {
     curveball: { name: 'Curveball', hBreakIn: -6,  vBreakIn: -20, lateness: 2.6, zBias: -0.35 },
   },
 
+  assist: {
+    // Flash where the pitch will cross the plate during the windup; it vanishes
+    // on release. A pitcher can override this with previewLocation: true/false.
+    previewLocation: true,
+    previewBlinkHz: 4,       // flashes per second
+  },
+
   hit: {
     latencyCompSec: 0.030,   // subtracted from every swing to offset display/input lag
     contactWindowSec: 0.120, // |timing error| beyond this is a whiff
@@ -91,6 +98,7 @@ const CONFIG = {
   //   movement     multiplies every pitch's break
   //   spread       how far from the middle pitches are located (1 = zone edges)
   //   revealPitch  show the pitch type during the windup (easier)
+  //   previewLocation  (optional) overrides assist.previewLocation for this pitcher
   //   arsenal      pitch, speed, and how often it's thrown (weights are relative)
   pitchers: [
     { id: 'webb', name: 'Logan Webb', throws: 'R', target: 10,

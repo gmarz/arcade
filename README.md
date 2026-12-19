@@ -56,6 +56,9 @@ same result.
 
 **Too hard? Change these first:**
 
+0. `assist.previewLocation` (default on) flashes where the pitch will cross
+   during the windup and hides it on release. Add `previewLocation: false` to
+   a pitcher to turn it off for that level only, e.g. for the bosses.
 1. `pitch.timeScale` (default 2.0) slows every pitch. Raising it to 2.3 gives
    noticeably more reaction time everywhere.
 2. `hit.contactRadiusZFt` and `hit.launchRangeDeg`. A bigger radius or a

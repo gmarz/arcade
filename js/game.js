@@ -720,6 +720,27 @@
 
     drawZone();
 
+    // Assist: flash where the pitch will cross, only until it's released.
+    const preview = g.pitcher.previewLocation !== undefined ? g.pitcher.previewLocation : C.assist.previewLocation;
+    if (p && preview && g.phase === 'windup') {
+      const blinkOn = Math.floor((time - g.phaseStart) * C.assist.previewBlinkHz * 2) % 2 === 0;
+      const t = proj(p.target.x, p.target.z, 0);
+      const r = V.ballRadiusFt * S0;
+      ctx.globalAlpha = blinkOn ? 0.95 : 0.3;
+      ctx.fillStyle = 'rgba(255,90,70,0.35)';
+      ctx.strokeStyle = '#ff5a46';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, r * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#ff5a46';
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
     // After a pitch: show its path, where it crossed, and where the sweet spot was.
     const showLast = g.last && (g.phase === 'ready' || g.phase === 'intro' || g.phase === 'end');
     if (showLast) {
