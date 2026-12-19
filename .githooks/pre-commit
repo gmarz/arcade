@@ -1,0 +1,35 @@
+#!/usr/bin/env node
+// Stamps the version on every commit: YYYY.MM.DD.N, where N is this commit's
+// number that day (the day's first commit is .1). Writes it into each file
+// listed below and stages it, so the commit carries its own version.
+// Enabled with: git config core.hooksPath .githooks
+'use strict';
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const FILES = ['games/home-run-derby/js/version.js'];
+const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+
+const now = new Date();
+const pad = (n) => String(n).padStart(2, '0');
+const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+let today = 0;
+try {
+  const out = execFileSync('git', ['log', '--since', `${day} 00:00`, '--format=%cd', '--date=format-local:%Y-%m-%d'], { cwd: ROOT, encoding: 'utf8' });
+  today = out.split('\n').filter((d) => d === day).length;
+} catch (e) { /* no commits yet */ }
+const version = `${day.replace(/-/g, '.')}.${today + 1}`;
+
+for (const rel of FILES) {
+  const file = path.join(ROOT, rel);
+  const src = fs.readFileSync(file, 'utf8');
+  const next = src.replace(/const VERSION = '[^']*';/, `const VERSION = '${version}';`);
+  if (next === src && !src.includes(`'${version}'`)) {
+    console.error(`pre-commit: no VERSION line found in ${rel}`);
+    process.exit(1);
+  }
+  fs.writeFileSync(file, next);
+  execFileSync('git', ['add', rel], { cwd: ROOT });
+}
+console.log(`Version ${version}`);

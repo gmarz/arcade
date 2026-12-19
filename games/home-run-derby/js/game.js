@@ -1344,7 +1344,7 @@
     if (badges.length) fitText(`★ ${badges.join(' · ')} ★`, W / 2, 295, W - 80, 24, '#7dff9b', 'center', 800);
     button(W / 2 - 370, 320, 360, 72, 'PITCHER CHALLENGE', () => { match = null; screen = 'roster'; }, { primary: true, size: 26 });
     button(W / 2 + 10, 320, 360, 72, 'PLAYER VS PLAYER', openVersusSetup, { size: 26 });
-    text('Climb the 8-pitcher ladder', W / 2 - 190, 412, 17, '#c4d0de', 'center', 600);
+    text('Climb the pitcher ladders', W / 2 - 190, 412, 17, '#c4d0de', 'center', 600);
     text(`${C.versus.minPlayers}–${C.versus.maxPlayers} players · most home runs wins`, W / 2 + 190, 412, 17, '#c4d0de', 'center', 600);
     const lines = [
       'Every pitch is hittable. Only home runs count.',
@@ -2064,6 +2064,8 @@
     else if (screen === 'versusSetup') drawMenuBackdrop();
     else if (screen === 'turnResults') drawTurnResults();
     else if (screen === 'versusResults') drawVersusResults();
+    // Version, small in the corner of every screen
+    if (window.HRD_VERSION) text(`v${window.HRD_VERSION}`, W - 10, H - 9, 12, 'rgba(255,255,255,0.4)', 'right', 600);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

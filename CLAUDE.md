@@ -36,6 +36,10 @@ add a game.
 - Don't commit unless the user says to. Make the change, leave it
   uncommitted, and say it's ready. A request like "commit after each change"
   covers only the work it came with.
+- Every commit stamps a version, `YYYY.MM.DD.N` (the Nth commit that day), into
+  `games/home-run-derby/js/version.js` via `.githooks/pre-commit`. It needs
+  `git config core.hooksPath .githooks` (set in this clone). Don't edit
+  `version.js` by hand, and don't skip the hook (`--no-verify`).
 
 ## Constraints
 

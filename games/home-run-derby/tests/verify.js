@@ -80,6 +80,11 @@ check('Hall of Fame is ranked: #8 first, the greatest (#1) is the final boss',
   check('every pitcher has a complete cartoon look', bad.length === 0, bad.map((p) => p.id).join(', '));
 }
 
+{
+  const v = require('../js/version.js');
+  check(`the version looks like YYYY.MM.DD.N (${v})`, /^\d{4}\.(0[1-9]|1[0-2])\.(0[1-9]|[12]\d|3[01])\.[1-9]\d*$/.test(v));
+}
+
 section('Perfect swing is a home run against every pitcher');
 for (const p of ALL_PITCHERS) {
   const rng = M.makeRng(1234 + p.id.length);

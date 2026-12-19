@@ -60,11 +60,23 @@ server/server.js   the web server (Node standard library only)
 portal/            the landing page that lists the games
 games/<id>/        one folder per game, served at /games/<id>/
 tests/             server tests, plus a runner for every game's tests
+.githooks/         stamps the version on every commit
 ```
 
 The server only serves `portal/` and `games/`, never the rest of the repo, and
 only answers GET and HEAD. Files are sent with `no-cache`, so after you edit a
 game, reloading on the iPad picks up the change.
+
+## Version
+
+The version is `YYYY.MM.DD.N`: the date of the latest commit and which
+commit of that day it is, so `2026.12.19.9` is the ninth commit on December
+19, 2026. Home Run Derby shows it in the corner of its title screen. A git hook
+updates it on every commit; turn the hook on once per clone:
+
+```
+git config core.hooksPath .githooks
+```
 
 ## Adding a game
 
