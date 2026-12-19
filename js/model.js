@@ -1,0 +1,299 @@
+// Pure game logic: pitch generation, the hitting model, and round bookkeeping.
+// Nothing in here touches the DOM, canvas, audio, or clock, so it runs
+// unchanged in the browser and under Node (see tests/verify.js).
+(function (root) {
+  'use strict';
+
+  const DEG = Math.PI / 180;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const MPH_TO_FPS = 5280 / 3600;
+
+  // Small seeded RNG (mulberry32) so tests are repeatable.
+  function makeRng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------------------------------------------------------------- pitches
+
+  function pickPitchType(pitcher, rng) {
+    const total = pitcher.arsenal.reduce((s, p) => s + p.weight, 0);
+    let r = rng() * total;
+    for (const p of pitcher.arsenal) {
+      r -= p.weight;
+      if (r < 0) return p;
+    }
+    return pitcher.arsenal[pitcher.arsenal.length - 1];
+  }
+
+  // Flight time from release to the front of the plate, in game seconds.
+  function flightTime(cfg, pitcher, mph) {
+    return (cfg.pitch.releaseDistanceFt / (mph * MPH_TO_FPS)) * cfg.pitch.timeScale * pitcher.tempo;
+  }
+
+  // Coordinates: x is feet from the middle of the plate (+ = catcher's right),
+  // z is feet above the ground, d is feet in front of the plate.
+  function generatePitch(cfg, pitcher, rng) {
+    const choice = pickPitchType(pitcher, rng);
+    const type = cfg.pitchTypes[choice.type];
+    const zone = cfg.pitch.zone;
+    const mph = choice.mph + (rng() * 2 - 1) * cfg.pitch.mphJitter;
+    const armSign = pitcher.throws === 'R' ? -1 : 1; // RHP's arm side is the catcher's left
+    const maxSpread = cfg.pitch.maxLocationSpread;
+
+    const nx = clamp((rng() * 2 - 1) * pitcher.spread, -maxSpread, maxSpread);
+    const nz = clamp((type.zBias + rng() * 2 - 1) * pitcher.spread, -maxSpread, maxSpread);
+    const zoneMid = (zone.topFt + zone.bottomFt) / 2;
+    const zoneHalfH = (zone.topFt - zone.bottomFt) / 2;
+    const target = { x: nx * zone.halfWidthFt, z: zoneMid + nz * zoneHalfH };
+
+    const brk = {
+      x: armSign * (type.hBreakIn / 12) * pitcher.movement,
+      z: (type.vBreakIn / 12) * pitcher.movement,
+    };
+    const realSec = cfg.pitch.releaseDistanceFt / (mph * MPH_TO_FPS);
+    return {
+      typeKey: choice.type,
+      typeName: type.name,
+      mph,
+      flightTime: flightTime(cfg, pitcher, mph),
+      releaseDistanceFt: cfg.pitch.releaseDistanceFt,
+      release: { x: armSign * cfg.pitch.releaseSideFt, z: cfg.pitch.releaseHeightFt },
+      target,
+      brk,
+      lateness: type.lateness,
+      // Sag of a gravity arc below its chord is g·t²/8; drawn for realism only.
+      arcFt: (32.2 * realSec * realSec / 8) * cfg.pitch.gravityArcScale,
+    };
+  }
+
+  // Ball position at progress s (0 = release, 1 = crossing the plate).
+  // The ball heads toward (target - break) and the break is applied as s^lateness,
+  // so breaking balls look straight early and bite late. Past s = 1 it keeps
+  // going in a straight line toward the catcher.
+  function ballPosition(pitch, s) {
+    const pos = (u) => {
+      const bend = Math.pow(u, pitch.lateness);
+      const arc = pitch.arcFt * 4 * u * (1 - u);
+      return {
+        x: pitch.release.x + (pitch.target.x - pitch.brk.x - pitch.release.x) * u + pitch.brk.x * bend,
+        z: pitch.release.z + (pitch.target.z - pitch.brk.z - pitch.release.z) * u + pitch.brk.z * bend + arc,
+        d: pitch.releaseDistanceFt * (1 - u),
+      };
+    };
+    if (s <= 1) return pos(s);
+    const a = pos(0.98), b = pos(1);
+    const k = (s - 1) / 0.02;
+    return { x: b.x + (b.x - a.x) * k, z: b.z + (b.z - a.z) * k, d: b.d + (b.d - a.d) * k };
+  }
+
+  // ----------------------------------------------------------- hitting model
+
+  function fenceDistance(cfg, sprayDeg) {
+    const p = cfg.park;
+    const f = clamp(Math.abs(sprayDeg) / p.foulLineDeg, 0, 1);
+    return p.lineFt + (p.centerFt - p.lineFt) * Math.cos(f * Math.PI / 2);
+  }
+
+  function carryDistance(cfg, exitMph, launchDeg) {
+    const f = cfg.flight;
+    if (launchDeg < f.groundBallMaxDeg) {
+      return Math.max(20, exitMph * f.groundBallFtPerMph * (0.6 + 0.4 * Math.max(0, launchDeg) / f.groundBallMaxDeg));
+    }
+    const off = launchDeg - f.bestCarryDeg;
+    const falloff = off < 0 ? -off * f.lowAngleFalloff : off * f.highAngleFalloff;
+    const angleFactor = Math.cos(Math.min(89, falloff) * DEG);
+    return (exitMph * exitMph / f.carryDivisor) * angleFactor;
+  }
+
+  // Seconds the ball is in the air (approximate; drives the field-view animation).
+  function hangTime(exitMph, launchDeg) {
+    if (launchDeg <= 0) return 0.6;
+    const vy = exitMph * MPH_TO_FPS * Math.sin(launchDeg * DEG);
+    return Math.max(0.6, (2 * vy / 32.2) * 0.8);
+  }
+
+  // Swing inputs:
+  //   timingErr: swing time minus the time the ball crosses the plate (s), < 0 = early
+  //   dx, dz:    ball position at the plate minus the sweet spot (ft)
+  // Returns everything the UI needs to show the result.
+  function evaluateSwing(cfg, timingErr, dx, dz) {
+    const h = cfg.hit;
+    const base = { timingErr, dx, dz, swung: true, homeRun: false, fair: false, distance: 0 };
+
+    if (Math.abs(timingErr) > h.contactWindowSec) return { ...base, outcome: 'miss', missReason: 'timing' };
+    if (Math.abs(dz) > h.contactRadiusZFt) return { ...base, outcome: 'miss', missReason: 'vertical' };
+    if (Math.abs(dx) > h.contactRadiusXFt) return { ...base, outcome: 'miss', missReason: 'horizontal' };
+
+    const tN = Math.abs(timingErr) / h.contactWindowSec;
+    const zN = dz / h.contactRadiusZFt;
+    const xN = Math.abs(dx) / h.contactRadiusXFt;
+
+    // Early pulls the ball (negative spray = left field for a right-handed batter).
+    const sprayDeg = (timingErr / h.foulWindowSec) * cfg.park.foulLineDeg;
+    // Bat under the ball (ball above the sweet spot, dz > 0) lifts it.
+    const launchDeg = h.idealLaunchDeg + zN * h.launchRangeDeg;
+    const quality = clamp(1 - h.timingPenalty * tN * tN - h.verticalPenalty * zN * zN - h.horizontalPenalty * xN * xN, 0, 1);
+    const exitMph = h.minExitMph + (h.maxExitMph - h.minExitMph) * quality;
+
+    const fair = Math.abs(timingErr) <= h.foulWindowSec;
+    const distance = Math.round(carryDistance(cfg, exitMph, launchDeg));
+    const fence = Math.round(fenceDistance(cfg, sprayDeg));
+    const groundBall = launchDeg < cfg.flight.groundBallMaxDeg;
+    const homeRun = fair && !groundBall && distance >= fence;
+
+    let contactType = 'fly';
+    if (groundBall) contactType = 'grounder';
+    else if (launchDeg >= cfg.flight.popUpMinDeg) contactType = 'popup';
+    else if (launchDeg < 20) contactType = 'liner';
+
+    return {
+      ...base,
+      outcome: fair ? 'fair' : 'foul',
+      fair, homeRun, contactType,
+      sprayDeg, launchDeg, exitMph, quality, distance, fence,
+      hangTime: hangTime(exitMph, launchDeg),
+    };
+  }
+
+  function takenPitch() {
+    return { outcome: 'take', swung: false, homeRun: false, fair: false, distance: 0 };
+  }
+
+  // Short feedback text after each pitch, aimed at telling the player what to fix.
+  function describeResult(cfg, r) {
+    const h = cfg.hit;
+    const timingWord = r.timingErr < 0 ? 'early' : 'late';
+    if (r.outcome === 'take') return { text: 'No swing', tone: 'bad' };
+    if (r.outcome === 'miss') {
+      if (r.missReason === 'timing') return { text: `Whiff, way ${timingWord}`, tone: 'bad' };
+      if (r.missReason === 'vertical') return { text: r.dz > 0 ? 'Whiff, swung under it' : 'Whiff, swung over it', tone: 'bad' };
+      return { text: r.dx > 0 ? 'Whiff, ball was outside' : 'Whiff, ball was inside', tone: 'bad' };
+    }
+    if (r.outcome === 'foul') return { text: `Foul, ${timingWord}`, tone: 'meh' };
+    if (r.homeRun) {
+      const margin = r.distance - r.fence;
+      const word = r.quality > 0.93 ? 'Crushed!' : margin > 25 ? 'Gone!' : 'Just enough!';
+      return { text: `${word} ${r.distance} ft`, tone: 'great' };
+    }
+    // Fair but in the park: point at the biggest problem.
+    const tN = Math.abs(r.timingErr) / h.foulWindowSec;
+    const zN = Math.abs(r.dz) / h.contactRadiusZFt;
+    const xN = Math.abs(r.dx) / h.contactRadiusXFt;
+    let hint;
+    if (r.contactType === 'grounder') hint = 'on top of it';
+    else if (r.contactType === 'popup') hint = 'under it';
+    else if (tN >= zN && tN >= xN) hint = `a bit ${timingWord}`;
+    else if (zN >= xN) hint = r.dz > 0 ? 'a bit under it' : 'a bit on top of it';
+    else hint = r.dx > 0 ? 'off the end' : 'jammed';
+    const label = { grounder: 'Grounder', popup: 'Pop-up', liner: 'Line drive', fly: 'Fly out' }[r.contactType];
+    return { text: `${label}, ${r.distance} ft (${hint})`, tone: 'meh' };
+  }
+
+  // ------------------------------------------------------------------ round
+  // A round is 25 pitches or 2:00 on the clock, whichever comes first. The clock
+  // starts on the first pitch. A pitch that's already thrown when time runs out
+  // still resolves and counts. `now` is any monotonic time in seconds.
+
+  function createRound(cfg) {
+    return {
+      maxPitches: cfg.round.maxPitches,
+      timeLimit: cfg.round.timeLimitSec,
+      clockStart: null,
+      pitchesThrown: 0,
+      pitchesResolved: 0,
+      inPlay: false,
+      homeRuns: 0,
+      longestHR: 0,
+      longestBall: 0,
+      over: false,
+      log: [],
+    };
+  }
+
+  function timeRemaining(round, now) {
+    if (round.clockStart === null) return round.timeLimit;
+    return Math.max(0, round.timeLimit - (now - round.clockStart));
+  }
+
+  function pitchesRemaining(round) {
+    return round.maxPitches - round.pitchesThrown;
+  }
+
+  function canPitch(round, now) {
+    return !round.over && !round.inPlay && round.pitchesThrown < round.maxPitches && timeRemaining(round, now) > 0;
+  }
+
+  function startPitch(round, now) {
+    if (!canPitch(round, now)) return false;
+    if (round.clockStart === null) round.clockStart = now;
+    round.pitchesThrown++;
+    round.inPlay = true;
+    return true;
+  }
+
+  function resolvePitch(round, now, result) {
+    if (!round.inPlay) return;
+    round.inPlay = false;
+    round.pitchesResolved++;
+    round.log.push(result);
+    if (result.homeRun) {
+      round.homeRuns++;
+      round.longestHR = Math.max(round.longestHR, result.distance);
+    }
+    if (result.fair) round.longestBall = Math.max(round.longestBall, result.distance);
+    updateRound(round, now);
+  }
+
+  // Marks the round over once nothing is in play and pitches or time are used up.
+  function updateRound(round, now) {
+    if (round.over || round.inPlay) return round.over;
+    if (round.pitchesThrown >= round.maxPitches || timeRemaining(round, now) <= 0) round.over = true;
+    return round.over;
+  }
+
+  // ------------------------------------------------------------- progress
+
+  function defaultSave() {
+    return { unlocked: 1, best: {}, longest: {}, champion: false };
+  }
+
+  // Returns a new save after a finished round, plus what changed.
+  function applyRoundToSave(cfg, save, levelIndex, round) {
+    const p = cfg.pitchers[levelIndex];
+    const next = {
+      unlocked: save.unlocked,
+      best: { ...save.best },
+      longest: { ...save.longest },
+      champion: save.champion,
+    };
+    const passed = round.homeRuns >= p.target;
+    const newBest = round.homeRuns > (next.best[p.id] || 0);
+    if (newBest) next.best[p.id] = round.homeRuns;
+    if (round.longestHR > (next.longest[p.id] || 0)) next.longest[p.id] = round.longestHR;
+    let unlockedNew = false;
+    if (passed && levelIndex + 1 < cfg.pitchers.length && next.unlocked < levelIndex + 2) {
+      next.unlocked = levelIndex + 2;
+      unlockedNew = true;
+    }
+    const wonGame = passed && levelIndex === cfg.pitchers.length - 1;
+    if (wonGame) next.champion = true;
+    return { save: next, passed, newBest, unlockedNew, wonGame };
+  }
+
+  const HRModel = {
+    makeRng, pickPitchType, flightTime, generatePitch, ballPosition,
+    fenceDistance, carryDistance, hangTime, evaluateSwing, takenPitch, describeResult,
+    createRound, timeRemaining, pitchesRemaining, canPitch, startPitch, resolvePitch, updateRound,
+    defaultSave, applyRoundToSave,
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = HRModel;
+  else root.HRModel = HRModel;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,88 @@
+# Home Run Derby Pro 2027
+
+A browser home run derby. You're always the batter. You get 25 pitches or 2:00
+on the clock, whichever runs out first, and only home runs count. Clear each
+pitcher's target to unlock the next one, and beat Tarik Skubal to become champion.
+
+## Run it
+
+Double-click `index.html`. There's no build step, server, or dependencies.
+It works in any modern browser, and on a phone held in landscape.
+
+| Action | Mouse / keyboard | Touch |
+|---|---|---|
+| Aim the sweet spot | Move the mouse | Drag anywhere (relative, so your finger never covers the ball) |
+| Swing | Click or Space | SWING button, or a quick tap |
+| Next pitch now | N or Enter | NEXT button |
+| Pause / quit | P or Esc (Q quits while paused) | ❚❚ button |
+| Mute | M | 🔊 button |
+
+## Files
+
+- `js/config.js`: **every tunable number** (the only file you need for balancing)
+- `js/model.js`: pure game logic: pitch generation, the hitting model, round rules, save progression
+- `js/game.js`: rendering, input, and screens
+- `js/audio.js`: synthesized Web Audio sound effects
+- `tests/verify.js`: checks for the model and round rules
+
+## Verify
+
+```
+node tests/verify.js
+```
+
+This checks that a perfect swing is a home run against every pitcher (2,000
+pitches each), that swings 90+ ms early or late never are, that early pulls,
+late goes the other way, under is a pop-up, and over is a grounder, that a round
+ends at 25 pitches or at 2:00 (a ball already in flight at 0:00 still counts),
+and that unlocking works.
+
+## How hitting works
+
+Everything is deterministic: the same swing on the same pitch always gives the
+same result.
+
+- **Timing** (swing time minus when the ball crosses the plate) sets the spray
+  angle. Early pulls to left field and late goes to right field. Beyond
+  `foulWindowSec` the ball is foul, and beyond `contactWindowSec` it's a whiff.
+- **Vertical offset** between the sweet spot and the ball sets the launch angle.
+  With the bat under the ball you get a pop-up, and on top of it a grounder.
+- **Closeness** in timing, height, and side-to-side sets the exit velocity.
+- **Carry** = exit velocity² / `carryDivisor` × a launch-angle factor. A fair
+  ball is a home run if its carry reaches the fence at that spray angle (330 ft
+  down the lines, 400 ft to center).
+
+## Tuning (all in `js/config.js`)
+
+**Too hard? Change these first:**
+
+1. `pitch.timeScale` (default 2.0) slows every pitch. Raising it to 2.3 gives
+   noticeably more reaction time everywhere.
+2. `hit.contactRadiusZFt` and `hit.launchRangeDeg`. A bigger radius or a
+   smaller range gives a more forgiving vertical window (the hardest part with
+   a mouse).
+3. `hit.timingPenalty` (lower) and `hit.foulWindowSec` (higher) widen the
+   timing window for home runs.
+4. Per pitcher: raise `tempo`, lower `movement` and `spread`, or set
+   `revealPitch: true`.
+5. `pitchers[i].target` lowers the home run requirement.
+
+**Too easy?** Do the reverse. The per-pitcher knobs (`tempo`, `movement`,
+`spread`, arsenal `weight`s) are the cleanest way to change one level without
+affecting the others.
+
+Other useful knobs:
+
+- `hit.latencyCompSec`: if most of your swings read "late" even when they
+  feel on time, raise it a little (your display or input adds lag).
+- `pacing.*`: windup length, delay between pitches, and how long the flight
+  cutaway lasts. These affect how many pitches fit in 2:00.
+- `park.lineFt` / `park.centerFt`: fence distances.
+- `pitchTypes.*`: break (in inches) and how late each pitch moves.
+
+After changing hitting or park numbers, run `node tests/verify.js` to make sure
+a perfect swing is still a home run.
+
+Progress is saved in localStorage. Use **Reset progress** on the pitcher select
+screen to clear it. Opening `index.html#debug` exposes a read-only `window.HRD`
+for automated playtesting.
