@@ -52,6 +52,8 @@ const CONFIG = {
     slider:    { name: 'Slider',    hBreakIn: -7,  vBreakIn: -6,  lateness: 3.0, zBias: -0.20 },
     sweeper:   { name: 'Sweeper',   hBreakIn: -16, vBreakIn: -2,  lateness: 2.8, zBias: -0.10 },
     curveball: { name: 'Curveball', hBreakIn: -6,  vBreakIn: -20, lateness: 2.6, zBias: -0.35 },
+    twoseam:   { name: 'Two-Seam',  hBreakIn: 14,  vBreakIn: -4,  lateness: 2.6, zBias: -0.20 },
+    screwball: { name: 'Screwball', hBreakIn: 13,  vBreakIn: -11, lateness: 3.0, zBias: -0.35 },
   },
 
   assist: {
@@ -93,74 +95,144 @@ const CONFIG = {
     foulLineDeg: 45,         // spray angle of the foul lines
   },
 
+  // Two rosters, each its own 8-level ladder (easiest first, final boss last).
   // Difficulty knobs per pitcher:
   //   tempo        multiplies flight time (lower = less reaction time)
   //   movement     multiplies every pitch's break
   //   spread       how far from the middle pitches are located (1 = zone edges)
   //   revealPitch  show the pitch type during the windup (easier)
   //   previewLocation  (optional) overrides assist.previewLocation for this pitcher
+  //   previewFuzzIn  how rough the location preview is: it's centered up to this
+  //                many inches from the real spot (0 = exact). Main difficulty lever.
+  //   releaseHeightFt / releaseSideFt  (optional) override pitch.release* for a
+  //                arm slot, e.g. a sidearm thrower
+  //   rank         (Hall of Fame) all-time rank shown on the card, 1 = greatest
   //   arsenal      pitch, speed, and how often it's thrown (weights are relative)
-  pitchers: [
-    { id: 'webb', name: 'Logan Webb', throws: 'R', target: 10,
-      tempo: 1.30, movement: 0.45, spread: 0.45, revealPitch: true,
-      arsenal: [
-        { type: 'sinker', mph: 92, weight: 6 },
-        { type: 'changeup', mph: 87, weight: 2 },
-        { type: 'sweeper', mph: 85, weight: 2 },
-      ] },
-    { id: 'sale', name: 'Chris Sale', throws: 'L', target: 10,
-      tempo: 1.18, movement: 0.60, spread: 0.60, revealPitch: true,
-      arsenal: [
-        { type: 'fourseam', mph: 95, weight: 5 },
-        { type: 'slider', mph: 80, weight: 3 },
-        { type: 'changeup', mph: 87, weight: 2 },
-      ] },
-    { id: 'yamamoto', name: 'Yoshinobu Yamamoto', throws: 'R', target: 9,
-      tempo: 1.10, movement: 0.72, spread: 0.70, revealPitch: true,
-      arsenal: [
-        { type: 'fourseam', mph: 95, weight: 4 },
-        { type: 'splitter', mph: 90, weight: 3 },
-        { type: 'curveball', mph: 78, weight: 3 },
-      ] },
-    { id: 'crochet', name: 'Garrett Crochet', throws: 'L', target: 9,
-      tempo: 1.04, movement: 0.80, spread: 0.78, revealPitch: false,
-      arsenal: [
-        { type: 'fourseam', mph: 97, weight: 5 },
-        { type: 'cutter', mph: 91, weight: 3 },
-        { type: 'sweeper', mph: 84, weight: 2 },
-      ] },
-    { id: 'wheeler', name: 'Zack Wheeler', throws: 'R', target: 8,
-      tempo: 0.99, movement: 0.88, spread: 0.85, revealPitch: false,
-      arsenal: [
-        { type: 'fourseam', mph: 96, weight: 4 },
-        { type: 'sinker', mph: 95, weight: 2 },
-        { type: 'sweeper', mph: 83, weight: 2 },
-        { type: 'curveball', mph: 80, weight: 2 },
-      ] },
-    { id: 'skenes', name: 'Paul Skenes', throws: 'R', target: 8,
-      tempo: 0.95, movement: 0.95, spread: 0.92, revealPitch: false,
-      arsenal: [
-        { type: 'fourseam', mph: 98, weight: 4 },
-        { type: 'splinker', mph: 94, weight: 3 },
-        { type: 'sweeper', mph: 84, weight: 2 },
-        { type: 'changeup', mph: 87, weight: 1 },
-      ] },
-    { id: 'ohtani', name: 'Shohei Ohtani', throws: 'R', target: 7,
-      tempo: 0.91, movement: 1.02, spread: 0.98, revealPitch: false,
-      arsenal: [
-        { type: 'fourseam', mph: 98, weight: 3 },
-        { type: 'sweeper', mph: 85, weight: 3 },
-        { type: 'splitter', mph: 89, weight: 2 },
-        { type: 'cutter', mph: 91, weight: 2 },
-      ] },
-    { id: 'skubal', name: 'Tarik Skubal', throws: 'L', target: 6,
-      tempo: 0.88, movement: 1.08, spread: 1.05, revealPitch: false,
-      arsenal: [
-        { type: 'fourseam', mph: 98, weight: 3 },
-        { type: 'changeup', mph: 80, weight: 3 },
-        { type: 'sinker', mph: 97, weight: 2 },
-        { type: 'slider', mph: 89, weight: 2 },
-      ] },
+  rosters: [
+    { id: 'current', name: 'Current MLB', short: 'MLB', blurb: "Today's best arms", pitchers: [
+        { id: 'webb', name: 'Logan Webb', throws: 'R', target: 10,
+          tempo: 1.30, movement: 0.45, spread: 0.45, revealPitch: true, previewFuzzIn: 0,
+          arsenal: [
+            { type: 'sinker', mph: 92, weight: 6 },
+            { type: 'changeup', mph: 87, weight: 2 },
+            { type: 'sweeper', mph: 85, weight: 2 },
+          ] },
+        { id: 'sale', name: 'Chris Sale', throws: 'L', target: 10,
+          tempo: 1.18, movement: 0.60, spread: 0.60, revealPitch: true, previewFuzzIn: 1,
+          arsenal: [
+            { type: 'fourseam', mph: 95, weight: 5 },
+            { type: 'slider', mph: 80, weight: 3 },
+            { type: 'changeup', mph: 87, weight: 2 },
+          ] },
+        { id: 'yamamoto', name: 'Yoshinobu Yamamoto', throws: 'R', target: 9,
+          tempo: 1.10, movement: 0.72, spread: 0.70, revealPitch: true, previewFuzzIn: 1.5,
+          arsenal: [
+            { type: 'fourseam', mph: 95, weight: 4 },
+            { type: 'splitter', mph: 90, weight: 3 },
+            { type: 'curveball', mph: 78, weight: 3 },
+          ] },
+        { id: 'crochet', name: 'Garrett Crochet', throws: 'L', target: 9,
+          tempo: 1.04, movement: 0.80, spread: 0.78, revealPitch: false, previewFuzzIn: 2,
+          arsenal: [
+            { type: 'fourseam', mph: 97, weight: 5 },
+            { type: 'cutter', mph: 91, weight: 3 },
+            { type: 'sweeper', mph: 84, weight: 2 },
+          ] },
+        { id: 'wheeler', name: 'Zack Wheeler', throws: 'R', target: 8,
+          tempo: 0.99, movement: 0.88, spread: 0.85, revealPitch: false, previewFuzzIn: 2.5,
+          arsenal: [
+            { type: 'fourseam', mph: 96, weight: 4 },
+            { type: 'sinker', mph: 95, weight: 2 },
+            { type: 'sweeper', mph: 83, weight: 2 },
+            { type: 'curveball', mph: 80, weight: 2 },
+          ] },
+        { id: 'skenes', name: 'Paul Skenes', throws: 'R', target: 8,
+          tempo: 0.95, movement: 0.95, spread: 0.92, revealPitch: false, previewFuzzIn: 3,
+          arsenal: [
+            { type: 'fourseam', mph: 98, weight: 4 },
+            { type: 'splinker', mph: 94, weight: 3 },
+            { type: 'sweeper', mph: 84, weight: 2 },
+            { type: 'changeup', mph: 87, weight: 1 },
+          ] },
+        { id: 'ohtani', name: 'Shohei Ohtani', throws: 'R', target: 7,
+          tempo: 0.91, movement: 1.02, spread: 0.98, revealPitch: false, previewFuzzIn: 3.5,
+          arsenal: [
+            { type: 'fourseam', mph: 98, weight: 3 },
+            { type: 'sweeper', mph: 85, weight: 3 },
+            { type: 'splitter', mph: 89, weight: 2 },
+            { type: 'cutter', mph: 91, weight: 2 },
+          ] },
+        { id: 'skubal', name: 'Tarik Skubal', throws: 'L', target: 6,
+          tempo: 0.88, movement: 1.08, spread: 1.05, revealPitch: false, previewFuzzIn: 4,
+          arsenal: [
+            { type: 'fourseam', mph: 98, weight: 3 },
+            { type: 'changeup', mph: 80, weight: 3 },
+            { type: 'sinker', mph: 97, weight: 2 },
+            { type: 'slider', mph: 89, weight: 2 },
+          ] },
+    ] },
+
+    // The greatest of all time, ranked; #1 is the final boss. Speeds for
+    // pre-radar-gun pitchers are estimates.
+    { id: 'hof', name: 'Hall of Fame', short: 'HOF', blurb: 'The greatest of all time, ranked. Tougher.', pitchers: [
+      { id: 'koufax', name: 'Sandy Koufax', throws: 'L', target: 10, rank: 8,
+        tempo: 1.23, movement: 0.50, spread: 0.45, revealPitch: true, previewFuzzIn: 1.5,
+        arsenal: [
+          { type: 'fourseam', mph: 95, weight: 6 },
+          { type: 'curveball', mph: 79, weight: 4 },
+        ] },
+      { id: 'grove', name: 'Lefty Grove', throws: 'L', target: 10, rank: 7,
+        tempo: 1.12, movement: 0.60, spread: 0.60, revealPitch: true, previewFuzzIn: 2,
+        arsenal: [
+          { type: 'fourseam', mph: 94, weight: 7 },
+          { type: 'curveball', mph: 78, weight: 3 },
+        ] },
+      { id: 'mathewson', name: 'Christy Mathewson', throws: 'R', target: 9, rank: 6,
+        tempo: 1.05, movement: 0.72, spread: 0.72, revealPitch: true, previewFuzzIn: 2.5,
+        arsenal: [
+          { type: 'fourseam', mph: 90, weight: 4 },
+          { type: 'screwball', mph: 78, weight: 3 },  // his "fadeaway"
+          { type: 'curveball', mph: 76, weight: 3 },
+        ] },
+      { id: 'young', name: 'Cy Young', throws: 'R', target: 9, rank: 5,
+        tempo: 0.99, movement: 0.80, spread: 0.80, revealPitch: false, previewFuzzIn: 2.5,
+        arsenal: [
+          { type: 'fourseam', mph: 92, weight: 5 },
+          { type: 'curveball', mph: 77, weight: 3 },
+          { type: 'changeup', mph: 82, weight: 2 },
+        ] },
+      { id: 'rjohnson', name: 'Randy Johnson', throws: 'L', target: 8, rank: 4,
+        tempo: 0.94, movement: 0.90, spread: 0.86, revealPitch: false, previewFuzzIn: 3,
+        releaseHeightFt: 5.6, releaseSideFt: 3.0, // low three-quarter slot from 6'10"
+        arsenal: [
+          { type: 'fourseam', mph: 98, weight: 5 },
+          { type: 'slider', mph: 89, weight: 4 },
+          { type: 'splitter', mph: 88, weight: 1 },
+        ] },
+      { id: 'maddux', name: 'Greg Maddux', throws: 'R', target: 8, rank: 3,
+        tempo: 0.90, movement: 1.05, spread: 0.98, revealPitch: false, previewFuzzIn: 3.5,
+        arsenal: [
+          { type: 'twoseam', mph: 89, weight: 4 },
+          { type: 'cutter', mph: 86, weight: 2 },
+          { type: 'changeup', mph: 81, weight: 2 },
+          { type: 'curveball', mph: 75, weight: 2 },
+        ] },
+      { id: 'martinez', name: 'Pedro Martinez', throws: 'R', target: 7, rank: 2,
+        tempo: 0.86, movement: 1.05, spread: 1.00, revealPitch: false, previewFuzzIn: 3.5,
+        arsenal: [
+          { type: 'fourseam', mph: 95, weight: 4 },
+          { type: 'changeup', mph: 81, weight: 3 },
+          { type: 'curveball', mph: 77, weight: 2 },
+          { type: 'cutter', mph: 90, weight: 1 },
+        ] },
+      { id: 'wjohnson', name: 'Walter Johnson', throws: 'R', target: 6, rank: 1,
+        tempo: 0.84, movement: 1.10, spread: 1.08, revealPitch: false, previewFuzzIn: 4,
+        releaseHeightFt: 4.8, releaseSideFt: 3.2, // sidearm "Big Train"
+        arsenal: [
+          { type: 'fourseam', mph: 97, weight: 6 },
+          { type: 'curveball', mph: 80, weight: 4 },
+        ] },
+    ] },
   ],
 
   // Batter-view camera. Change these only if you want a different look.

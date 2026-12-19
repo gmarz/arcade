@@ -38,10 +38,10 @@
 
   function loadSave() {
     try {
-      const s = JSON.parse(localStorage.getItem(C.storageKey));
-      if (s && typeof s.unlocked === 'number') return { ...M.defaultSave(), ...s };
+      // normalizeSave also upgrades saves from before there were two rosters.
+      return M.normalizeSave(C, JSON.parse(localStorage.getItem(C.storageKey)));
     } catch (e) { /* corrupt or unavailable */ }
-    return M.defaultSave();
+    return M.defaultSave(C);
   }
   function writeSave() {
     try { localStorage.setItem(C.storageKey, JSON.stringify(save)); } catch (e) { /* ignore */ }
@@ -50,14 +50,15 @@
   // ------------------------------------------------------------------ state
 
   let save = loadSave();
-  let screen = 'title'; // title | select | play | results | champion | versusSetup | turnResults | versusResults
+  let screen = 'title'; // title | roster | select | play | results | champion | versusSetup | turnResults | versusResults
   let time = 0;         // game clock in seconds; stops while paused
   let frameReal = performance.now() / 1000;
   let paused = false;
   let buttons = [];
   let pointer = { x: W / 2, y: H / 2 };
   let lastPointerType = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
-  let selectIndex = Math.min(save.unlocked, C.pitchers.length) - 1;
+  const selectedRoster = () => M.getRoster(C, save.roster);
+  let selectIndex = save.unlocked[save.roster] - 1;
   let confirmReset = false;
   let g = null;         // the current round's game state
   let confetti = [];
@@ -473,11 +474,14 @@
 
   // ------------------------------------------------------------- round flow
 
-  function newGame(level) {
+  function newGame(rosterId, level) {
+    const roster = M.getRoster(C, rosterId);
     g = {
       level,
+      roster,
+      rosterId: roster.id,
       versus: !!match,
-      pitcher: C.pitchers[level],
+      pitcher: roster.pitchers[level],
       round: M.createRound(C, match ? match.pitches : undefined),
       phase: 'intro',
       phaseStart: time,
@@ -683,7 +687,7 @@
       }
       return;
     }
-    const res = M.applyRoundToSave(C, save, g.level, g.round);
+    const res = M.applyRoundToSave(C, save, g.rosterId, g.level, g.round);
     save = res.save;
     writeSave();
     g.outcome = res;
@@ -738,20 +742,23 @@
 
     drawZone();
 
-    // Assist: flash where the pitch will cross, only until it's released.
+    // Assist: flash where the pitch will cross, only until it's released. On
+    // harder pitchers it's a rough zone ("somewhere in here") instead of the exact spot.
     const preview = g.pitcher.previewLocation !== undefined ? g.pitcher.previewLocation : C.assist.previewLocation;
     if (p && preview && g.phase === 'windup') {
       const blinkOn = Math.floor((time - g.phaseStart) * C.assist.previewBlinkHz * 2) % 2 === 0;
-      const t = proj(p.target.x, p.target.z, 0);
-      const r = V.ballRadiusFt * S0;
+      const t = proj(p.previewCenter.x, p.previewCenter.z, 0);
+      const r = V.ballRadiusFt * S0 * 1.4 + p.previewFuzzFt * S0;
       ctx.globalAlpha = blinkOn ? 0.95 : 0.3;
-      ctx.fillStyle = 'rgba(255,90,70,0.35)';
+      ctx.fillStyle = p.previewFuzzFt > 0 ? 'rgba(255,90,70,0.2)' : 'rgba(255,90,70,0.35)';
       ctx.strokeStyle = '#ff5a46';
       ctx.lineWidth = 3;
+      if (p.previewFuzzFt > 0) ctx.setLineDash([8, 6]);
       ctx.beginPath();
-      ctx.arc(t.x, t.y, r * 1.4, 0, Math.PI * 2);
+      ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.setLineDash([]);
       ctx.beginPath();
       ctx.arc(t.x, t.y, 3, 0, Math.PI * 2);
       ctx.fillStyle = '#ff5a46';
@@ -884,7 +891,7 @@
       fitText(`PLAYER ${match.turn + 1} OF ${match.players.length} · VS ${g.pitcher.name.toUpperCase()}`, 20, 20, 280, 14, '#9fb3c8', 'left', 700);
       fitText(currentPlayer().name.toUpperCase(), 20, 43, 260, 22, '#fff', 'left', 800);
     } else {
-      text(`LEVEL ${g.level + 1}`, 20, 20, 14, '#9fb3c8', 'left', 700);
+      text(`${g.roster.short} · LEVEL ${g.level + 1}`, 20, 20, 14, '#9fb3c8', 'left', 700);
       fitText(g.pitcher.name.toUpperCase(), 20, 43, 260, 22, '#fff', 'left', 800);
     }
 
@@ -1037,8 +1044,9 @@
     drawMenuBackdrop();
     text('HOME RUN DERBY', W / 2, 150, 88, '#fff', 'center', 900);
     text('PRO 2027', W / 2, 235, 64, '#ffd24a', 'center', 900);
-    if (save.champion) text('★ CHAMPION ★', W / 2, 295, 24, '#7dff9b', 'center', 800);
-    button(W / 2 - 370, 320, 360, 72, 'PITCHER CHALLENGE', () => { match = null; screen = 'select'; }, { primary: true, size: 26 });
+    const titles = C.rosters.filter((r) => save.champion[r.id]).map((r) => r.name.toUpperCase());
+    if (titles.length) text(`★ ${titles.join(' & ')} CHAMPION ★`, W / 2, 295, 24, '#7dff9b', 'center', 800);
+    button(W / 2 - 370, 320, 360, 72, 'PITCHER CHALLENGE', () => { match = null; screen = 'roster'; }, { primary: true, size: 26 });
     button(W / 2 + 10, 320, 360, 72, 'PLAYER VS PLAYER', openVersusSetup, { size: 26 });
     text('Climb the 8-pitcher ladder', W / 2 - 190, 412, 17, '#c4d0de', 'center', 600);
     text(`${C.versus.minPlayers}–${C.versus.maxPlayers} players · most home runs wins`, W / 2 + 190, 412, 17, '#c4d0de', 'center', 600);
@@ -1060,14 +1068,20 @@
 
   function drawSelect() {
     drawMenuBackdrop();
-    text('CHOOSE YOUR PITCHER', W / 2, 52, 40, '#fff', 'center', 900);
+    // Roster tabs: each roster is its own ladder with its own progress.
+    const roster = selectedRoster();
+    const tw = 260;
+    C.rosters.forEach((r, i) => {
+      const tx = W / 2 - (C.rosters.length * tw + (C.rosters.length - 1) * 16) / 2 + i * (tw + 16);
+      button(tx, 22, tw, 52, r.name.toUpperCase(), () => switchRoster(r.id), { primary: r.id === roster.id, size: 22 });
+    });
     const cw = 285, ch = 260, gap = 18;
     const x0 = (W - (cw * 4 + gap * 3)) / 2;
-    C.pitchers.forEach((p, i) => {
+    roster.pitchers.forEach((p, i) => {
       const x = x0 + (i % 4) * (cw + gap);
       const y = 95 + Math.floor(i / 4) * (ch + gap);
-      const locked = i >= save.unlocked;
-      const card = { x, y, w: cw, h: ch, onClick: () => { if (!locked) newGame(i); } };
+      const locked = i >= save.unlocked[roster.id];
+      const card = { x, y, w: cw, h: ch, onClick: () => { if (!locked) newGame(roster.id, i); } };
       buttons.push(card);
       const hover = (lastPointerType === 'mouse' && inRect(pointer, card)) || selectIndex === i;
       panel(x, y, cw, ch, locked ? 'rgba(20,24,30,0.85)' : hover ? 'rgba(40,64,96,0.95)' : 'rgba(18,34,56,0.92)', hover && !locked ? '#ffd24a' : 'rgba(255,255,255,0.15)');
@@ -1078,7 +1092,7 @@
       text(`${p.throws}HP`, x + cw - 18, y + 26, 14, '#9fb3c8', 'right', 700);
       fitText(p.name, x + cw / 2, y + 66, cw - 30, 26, '#fff', 'center', 800);
       const top = Math.max(...p.arsenal.map((a) => a.mph));
-      text(`Tops out ~${top} mph`, x + cw / 2, y + 100, 16, '#c4d0de', 'center', 500);
+      text(p.rank ? `All-time #${p.rank} · tops out ~${top} mph` : `Tops out ~${top} mph`, x + cw / 2, y + 100, 16, '#c4d0de', 'center', 500);
       fitText(arsenalText(p), x + cw / 2, y + 126, cw - 24, 15, '#9fd3ff', 'center', 600);
       text(`Target: ${p.target} HR`, x + cw / 2, y + 168, 20, '#ffd24a', 'center', 800);
       const best = save.best[p.id];
@@ -1092,10 +1106,12 @@
         text('✓ CLEARED', x + cw - 18, y + ch - 22, 13, '#7dff9b', 'right', 800);
       }
     });
-    button(30, H - 72, 160, 50, '← Back', () => { screen = 'title'; confirmReset = false; }, { size: 20 });
-    button(W - 270, H - 72, 240, 50, confirmReset ? 'Click again to reset' : 'Reset progress', () => {
+    button(30, H - 72, 160, 50, '← Back', () => { screen = 'roster'; confirmReset = false; }, { size: 20 });
+    button(W - 270, H - 72, 240, 50, confirmReset ? 'Click again to reset' : 'Reset all progress', () => {
       if (confirmReset) {
-        save = M.defaultSave();
+        const keep = save.roster;
+        save = M.defaultSave(C);
+        save.roster = keep;
         writeSave();
         selectIndex = 0;
         confirmReset = false;
@@ -1103,7 +1119,50 @@
         confirmReset = true;
       }
     }, { size: 18, fill: confirmReset ? 'rgba(200,60,60,0.7)' : undefined });
-    text('Arrow keys + Enter also work', W / 2, H - 47, 15, 'rgba(255,255,255,0.55)', 'center', 500);
+    text('Arrow keys + Enter also work · Tab switches roster', W / 2, H - 47, 15, 'rgba(255,255,255,0.55)', 'center', 500);
+  }
+
+  // Pitcher Challenge, step 1: pick a roster. Each card shows that ladder's progress.
+  function drawRosterChoice() {
+    drawMenuBackdrop();
+    text('PITCHER CHALLENGE', W / 2, 70, 48, '#fff', 'center', 900);
+    text('Choose your lineup', W / 2, 118, 22, '#c4d0de', 'center', 600);
+    const cw = 470, ch = 380, gap = 40;
+    const x0 = W / 2 - (C.rosters.length * cw + (C.rosters.length - 1) * gap) / 2;
+    C.rosters.forEach((r, i) => {
+      const x = x0 + i * (cw + gap);
+      const y = 160;
+      const card = { x, y, w: cw, h: ch, onClick: () => chooseRoster(r.id) };
+      buttons.push(card);
+      const hover = (lastPointerType === 'mouse' && inRect(pointer, card)) || save.roster === r.id;
+      panel(x, y, cw, ch, hover ? 'rgba(40,64,96,0.95)' : 'rgba(18,34,56,0.92)', hover ? '#ffd24a' : 'rgba(255,255,255,0.15)');
+      text(r.name.toUpperCase(), x + cw / 2, y + 60, 40, '#fff', 'center', 900);
+      fitText(r.blurb || '', x + cw / 2, y + 105, cw - 40, 19, '#c4d0de', 'center', 600);
+      const first = r.pitchers[0].name;
+      const last = r.pitchers[r.pitchers.length - 1].name;
+      fitText(`${first} → ${last}`, x + cw / 2, y + 150, cw - 40, 18, '#9fd3ff', 'center', 600);
+      const cleared = r.pitchers.filter((p) => (save.best[p.id] || 0) >= p.target).length;
+      text(`${save.unlocked[r.id]} of ${r.pitchers.length} unlocked`, x + cw / 2, y + 215, 24, '#ffd24a', 'center', 800);
+      text(`${cleared} cleared`, x + cw / 2, y + 250, 18, '#fff', 'center', 600);
+      if (save.champion[r.id]) text('★ CHAMPION ★', x + cw / 2, y + 290, 20, '#7dff9b', 'center', 800);
+      text('PLAY', x + cw / 2, y + ch - 40, 24, hover ? '#ffd24a' : '#fff', 'center', 900);
+    });
+    button(30, H - 72, 160, 50, '← Back', () => { screen = 'title'; }, { size: 20 });
+    text('← → and Enter also work', W / 2, H - 47, 15, 'rgba(255,255,255,0.55)', 'center', 500);
+  }
+
+  function chooseRoster(id) {
+    switchRoster(id);
+    selectIndex = save.unlocked[save.roster] - 1;
+    screen = 'select';
+  }
+
+  function switchRoster(id) {
+    if (save.roster === id) return;
+    save.roster = id;
+    writeSave();
+    selectIndex = save.unlocked[id] - 1;
+    confirmReset = false;
   }
 
   function drawResults() {
@@ -1120,14 +1179,14 @@
     text(`Pitches used: ${r.pitchesThrown}/${r.maxPitches}   Best vs ${p.name.split(' ').pop()}: ${save.best[p.id] || 0}`, W / 2, 418, 17, '#c4d0de', 'center', 500);
     const notes = [];
     if (o.newBest) notes.push('New personal best!');
-    if (o.unlockedNew) notes.push(`Unlocked: ${C.pitchers[g.level + 1].name}`);
+    if (o.unlockedNew) notes.push(`Unlocked: ${g.roster.pitchers[g.level + 1].name}`);
     if (notes.length) text(notes.join('   '), W / 2, 455, 20, '#ffd24a', 'center', 800);
-    const hasNext = g.level + 1 < C.pitchers.length && g.level + 1 < save.unlocked;
+    const hasNext = g.level + 1 < g.roster.pitchers.length && g.level + 1 < save.unlocked[g.rosterId];
     const bw = 190;
     const bx = W / 2 - (hasNext ? 3 * bw + 40 : 2 * bw + 20) / 2;
-    button(bx, 510, bw, 64, 'Retry', () => newGame(g.level), { primary: !o.passed });
-    if (hasNext) button(bx + bw + 20, 510, bw, 64, 'Next pitcher', () => { selectIndex = g.level + 1; newGame(g.level + 1); }, { primary: o.passed });
-    button(bx + (hasNext ? 2 : 1) * (bw + 20), 510, bw, 64, 'Pitcher select', () => { selectIndex = g.level; screen = 'select'; });
+    button(bx, 510, bw, 64, 'Retry', () => newGame(g.rosterId, g.level), { primary: !o.passed });
+    if (hasNext) button(bx + bw + 20, 510, bw, 64, 'Next pitcher', () => { selectIndex = g.level + 1; newGame(g.rosterId, g.level + 1); }, { primary: o.passed });
+    button(bx + (hasNext ? 2 : 1) * (bw + 20), 510, bw, 64, 'Pitcher select', () => { save.roster = g.rosterId; selectIndex = g.level; screen = 'select'; });
   }
 
   function startConfetti() {
@@ -1163,9 +1222,9 @@
     text('CHAMPION', W / 2, 250, 96, '#ffd24a', 'center', 900);
     text(`You beat ${g.pitcher.name} with ${r.homeRuns} home runs.`, W / 2, 330, 26, '#fff', 'center', 700);
     if (r.longestHR) text(`Longest: ${r.longestHR} ft`, W / 2, 370, 20, '#c4d0de', 'center', 600);
-    text('Every pitcher is unlocked. Go chase some high scores.', W / 2, 410, 20, '#c4d0de', 'center', 500);
+    text(`${g.roster.name} champion! Every pitcher is unlocked. Go chase some high scores.`, W / 2, 410, 20, '#c4d0de', 'center', 500);
     button(W / 2 - 320, 470, 300, 64, 'See results', () => { screen = 'results'; }, { primary: true });
-    button(W / 2 + 20, 470, 300, 64, 'Pitcher select', () => { selectIndex = g.level; screen = 'select'; });
+    button(W / 2 + 20, 470, 300, 64, 'Pitcher select', () => { save.roster = g.rosterId; selectIndex = g.level; screen = 'select'; });
   }
 
 
@@ -1188,16 +1247,27 @@
       const p = JSON.parse(localStorage.getItem(C.versusStorageKey));
       if (p && Array.isArray(p.names)) return p;
     } catch (e) { /* corrupt or unavailable */ }
-    return { count: VS.minPlayers, names: [], pitcherIndex: 0, pitches: C.round.maxPitches };
+    return { count: VS.minPlayers, names: [], pitcher: `${C.rosters[0].id}:0`, pitches: C.round.maxPitches };
   }
   let versusPrefs = loadVersusPrefs();
 
-  C.pitchers.forEach((p, i) => {
-    const o = document.createElement('option');
-    o.value = String(i);
-    o.textContent = `${i + 1}. ${p.name}`;
-    pitcherEl.appendChild(o);
-  });
+  // Pitchers grouped by roster; an option's value is "rosterId:levelIndex".
+  for (const r of C.rosters) {
+    const group = document.createElement('optgroup');
+    group.label = r.name;
+    r.pitchers.forEach((p, i) => {
+      const o = document.createElement('option');
+      o.value = `${r.id}:${i}`;
+      o.textContent = p.rank ? `${p.name} (all-time #${p.rank})` : `${i + 1}. ${p.name}`;
+      group.appendChild(o);
+    });
+    pitcherEl.appendChild(group);
+  }
+  function parsePitcherKey(key) {
+    const [rosterId, idx] = String(key).split(':');
+    const roster = M.getRoster(C, rosterId);
+    return { rosterId: roster.id, index: clamp(Number(idx) || 0, 0, roster.pitchers.length - 1) };
+  }
 
   // Pitches per turn: step, 2×step, … up to the normal round length.
   const pitchChoices = [];
@@ -1250,7 +1320,10 @@
     match = null;
     namesEl.textContent = '';
     renderNameInputs(clamp(versusPrefs.count || VS.minPlayers, VS.minPlayers, VS.maxPlayers));
-    pitcherEl.value = String(clamp(versusPrefs.pitcherIndex || 0, 0, C.pitchers.length - 1));
+    // Older prefs stored just an index into the first roster.
+    const pk = versusPrefs.pitcher || `${C.rosters[0].id}:${versusPrefs.pitcherIndex || 0}`;
+    const parsed = parsePitcherKey(pk);
+    pitcherEl.value = `${parsed.rosterId}:${parsed.index}`;
     pitchesEl.value = String(pitchChoices.includes(versusPrefs.pitches) ? versusPrefs.pitches : C.round.maxPitches);
     setupEl.hidden = false;
     // Don't pop up the on-screen keyboard on phones until they tap a name.
@@ -1292,25 +1365,27 @@
       used.add(name.toLowerCase());
       return name;
     });
-    const pitcherIndex = Number(pitcherEl.value);
+    const { rosterId, index: pitcherIndex } = parsePitcherKey(pitcherEl.value);
     const pitches = Number(pitchesEl.value);
-    versusPrefs = { count: names.length, names: raw, pitcherIndex, pitches };
+    versusPrefs = { count: names.length, names: raw, pitcher: `${rosterId}:${pitcherIndex}`, pitches };
     try { localStorage.setItem(C.versusStorageKey, JSON.stringify(versusPrefs)); } catch (err) { /* ignore */ }
     closeVersusSetup();
-    startMatch(names, pitcherIndex, pitches);
+    startMatch(names, rosterId, pitcherIndex, pitches);
   });
 
-  function startMatch(names, pitcherIndex, pitches) {
+  function startMatch(names, rosterId, pitcherIndex, pitches) {
     match = {
+      rosterId,
       pitcherIndex,
       pitches,
       players: names.map((name) => ({ name, homeRuns: 0, longestHR: 0, played: false })),
       turn: 0,
     };
-    newGame(pitcherIndex);
+    newGame(rosterId, pitcherIndex);
   }
 
-  function rematch() { startMatch(match.players.map((p) => p.name), match.pitcherIndex, match.pitches); }
+  function rematch() { startMatch(match.players.map((p) => p.name), match.rosterId, match.pitcherIndex, match.pitches); }
+  function matchPitcher() { return M.getRoster(C, match.rosterId).pitchers[match.pitcherIndex]; }
   function currentPlayer() { return match.players[match.turn]; }
   function versusScoreToBeat() {
     const done = match.players.filter((p) => p.played);
@@ -1360,13 +1435,13 @@
     const last = match.players[match.turn - 1];
     const next = currentPlayer();
     panel(W / 2 - 330, 40, 660, 640);
-    fitText(`${last.name} vs ${C.pitchers[match.pitcherIndex].name} · ${match.pitches} pitches`, W / 2, 80, 600, 24, '#c4d0de', 'center', 700);
+    fitText(`${last.name} vs ${matchPitcher().name} · ${match.pitches} pitches`, W / 2, 80, 600, 24, '#c4d0de', 'center', 700);
     text(`${last.homeRuns}`, W / 2, 158, 100, '#ffd24a', 'center', 900);
     text(`HOME RUN${last.homeRuns === 1 ? '' : 'S'}`, W / 2, 222, 22, '#fff', 'center', 800);
     drawStandings(match.players.filter((p) => p.played), 275);
     fitText(`Pass it to ${next.name}`, W / 2, 500, 600, 26, '#fff', 'center', 800);
     text(`Score to beat: ${versusScoreToBeat()} HR`, W / 2, 535, 18, '#ffd24a', 'center', 700);
-    button(W / 2 - 200, 570, 400, 64, `Start ${next.name}'s turn`, () => newGame(match.pitcherIndex), { primary: true });
+    button(W / 2 - 200, 570, 400, 64, `Start ${next.name}'s turn`, () => newGame(match.rosterId, match.pitcherIndex), { primary: true });
     button(30, H - 70, 170, 50, 'Quit match', toTitle, { size: 18 });
   }
 
@@ -1379,7 +1454,7 @@
     const title = winners.length === 1 ? `${winners[0].name} wins!` : `Tie: ${winners.map((p) => p.name).join(' & ')}`;
     fitText(title, W / 2, 158, 660, 54, '#ffd24a', 'center', 900);
     const tiebreak = winners.length === 1 && ranked[1] && ranked[1].homeRuns === ranked[0].homeRuns;
-    text(tiebreak ? 'Tied on home runs; won on the longest home run' : `vs ${C.pitchers[match.pitcherIndex].name} · ${match.pitches} pitches each`, W / 2, 205, 18, '#c4d0de', 'center', 600);
+    text(tiebreak ? 'Tied on home runs; won on the longest home run' : `vs ${matchPitcher().name} · ${match.pitches} pitches each`, W / 2, 205, 18, '#c4d0de', 'center', 600);
     drawStandings(match.players, 255);
     const bw = 200;
     const bx = W / 2 - (3 * bw + 40) / 2;
@@ -1474,22 +1549,35 @@
       else if (k === 'Escape' || k === 'p' || k === 'P') paused = !paused;
       else if (paused && (k === 'q' || k === 'Q')) quitRound();
     } else if (screen === 'title') {
-      if (k === 'Enter' || k === ' ') { match = null; screen = 'select'; }
+      if (k === 'Enter' || k === ' ') { match = null; screen = 'roster'; }
+    } else if (screen === 'roster') {
+      const i = C.rosters.findIndex((r) => r.id === save.roster);
+      if (k === 'ArrowRight' || k === 'ArrowLeft' || k === 'Tab') {
+        e.preventDefault();
+        const step = k === 'ArrowLeft' ? -1 : 1;
+        switchRoster(C.rosters[(i + step + C.rosters.length) % C.rosters.length].id);
+      } else if (k === 'Enter' || k === ' ') chooseRoster(save.roster);
+      else if (k === 'Escape') screen = 'title';
     } else if (screen === 'select') {
-      const n = C.pitchers.length;
+      const n = selectedRoster().pitchers.length;
       if (k === 'ArrowRight') selectIndex = Math.min(n - 1, selectIndex + 1);
       else if (k === 'ArrowLeft') selectIndex = Math.max(0, selectIndex - 1);
       else if (k === 'ArrowDown') selectIndex = Math.min(n - 1, selectIndex + 4);
       else if (k === 'ArrowUp') selectIndex = Math.max(0, selectIndex - 4);
-      else if ((k === 'Enter' || k === ' ') && selectIndex < save.unlocked) newGame(selectIndex);
-      else if (k === 'Escape') screen = 'title';
+      else if ((k === 'Enter' || k === ' ') && selectIndex < save.unlocked[save.roster]) newGame(save.roster, selectIndex);
+      else if (k === 'Tab') {
+        e.preventDefault();
+        const i = C.rosters.findIndex((r) => r.id === save.roster);
+        switchRoster(C.rosters[(i + 1) % C.rosters.length].id);
+      }
+      else if (k === 'Escape') screen = 'roster';
     } else if (screen === 'results') {
-      if (k === 'Enter' || k === ' ') newGame(g.outcome.passed && g.level + 1 < save.unlocked ? g.level + 1 : g.level);
+      if (k === 'Enter' || k === ' ') newGame(g.rosterId, g.outcome.passed && g.level + 1 < save.unlocked[g.rosterId] ? g.level + 1 : g.level);
       else if (k === 'Escape') screen = 'select';
     } else if (screen === 'champion') {
       if (k === 'Enter' || k === ' ' || k === 'Escape') screen = 'results';
     } else if (screen === 'turnResults') {
-      if (k === 'Enter' || k === ' ') newGame(match.pitcherIndex);
+      if (k === 'Enter' || k === ' ') newGame(match.rosterId, match.pitcherIndex);
     } else if (screen === 'versusResults') {
       if (k === 'Enter' || k === ' ') rematch();
       else if (k === 'Escape') toTitle();
@@ -1522,6 +1610,7 @@
     ctx.clearRect(0, 0, W, H);
     canvas.classList.toggle('aiming', screen === 'play' && !paused && lastPointerType === 'mouse' && pointer.y > 70);
     if (screen === 'title') drawTitle();
+    else if (screen === 'roster') drawRosterChoice();
     else if (screen === 'select') drawSelect();
     else if (screen === 'play') drawPlay();
     else if (screen === 'results') drawResults();

@@ -5,11 +5,19 @@ on the clock, whichever runs out first, and only home runs count.
 
 ## Modes
 
-- **Pitcher Challenge**: clear each pitcher's home run target to unlock the
-  next one, and beat Tarik Skubal to become champion. Progress and best scores
-  are saved.
+- **Pitcher Challenge**: pick a roster, then clear each pitcher's home run
+  target to unlock the next one. Each roster is its own 8-level ladder with
+  its own progress and champion title:
+  - **Current MLB**: Logan Webb up to Tarik Skubal.
+  - **Hall of Fame**: the greatest of all time, ranked, with #1 as the final
+    boss: Sandy Koufax (#8), Lefty Grove, Christy Mathewson, Cy Young, Randy
+    Johnson, Greg Maddux, Pedro Martinez, and Walter Johnson (#1). Speeds for
+    pitchers from before radar guns are estimates.
+
+  Progress and best scores are saved. Saves from before rosters existed count
+  as Current MLB progress.
 - **Player vs Player**: 2–4 players (`versus.maxPlayers`) enter their names and
-  pick a pitcher (any of the 8, unlocked or not) and how many pitches each
+  pick a pitcher (any from either roster, unlocked or not) and how many pitches each
   player gets (5 to 25 in steps of 5, `versus.pitchCountStep`). Each player bats
   one round in turn, passing the device between rounds. Most home runs wins; a tie
   goes to the longest home run, and if that's tied too the players share the
@@ -75,8 +83,11 @@ same result.
 **Too hard? Change these first:**
 
 0. `assist.previewLocation` (default on) flashes where the pitch will cross
-   during the windup and hides it on release. Add `previewLocation: false` to
-   a pitcher to turn it off for that level only, e.g. for the bosses.
+   during the windup and hides it on release. Each pitcher's `previewFuzzIn`
+   sets how rough that hint is: 0 is the exact spot (Logan Webb), and larger
+   values show a "somewhere in here" zone up to that many inches off. It's the
+   main difficulty lever, rising level by level and higher in the Hall of
+   Fame. Add `previewLocation: false` to a pitcher to hide the hint entirely.
 1. `pitch.timeScale` (default 2.0) slows every pitch. Raising it to 2.3 gives
    noticeably more reaction time everywhere.
 2. `hit.contactRadiusZFt` and `hit.launchRangeDeg`. A bigger radius or a
@@ -86,7 +97,8 @@ same result.
    timing window for home runs.
 4. Per pitcher: raise `tempo`, lower `movement` and `spread`, or set
    `revealPitch: true`.
-5. `pitchers[i].target` lowers the home run requirement.
+5. A pitcher's `target` (under `rosters` in `js/config.js`) lowers the home run
+   requirement. To change or reorder a roster, edit its `pitchers` list.
 
 **Too easy?** Do the reverse. The per-pitcher knobs (`tempo`, `movement`,
 `spread`, arsenal `weight`s) are the cleanest way to change one level without
@@ -106,6 +118,14 @@ Other useful knobs:
 
 After changing hitting or park numbers, run `node tests/verify.js` to make sure
 a perfect swing is still a home run.
+
+To see how hard each pitcher is, run `node tests/difficulty.js`. A simulated
+batter (beginner, average, good) swings at thousands of pitches and it prints
+expected home runs per round for every pitcher. It's a model, so use it to
+compare pitchers, then confirm by playing. `tests/verify.js` uses it to check
+that each ladder gets harder level by level, that every Hall of Fame level is
+harder than the same Current MLB level, that a beginner can beat level 1, and
+that only a good player beats the final bosses.
 
 Progress is saved in localStorage. Use **Reset progress** on the pitcher select
 screen to clear it. Opening `index.html#debug` exposes a read-only `window.HRD`

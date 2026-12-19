@@ -31,31 +31,43 @@ function swingAt(pitch, timingErr, offX, offZ) {
   return M.evaluateSwing(CONFIG, swingTime - crossAt, pitch.target.x - sweet.x, pitch.target.z - sweet.z);
 }
 
+// Every pitcher across every roster, each tagged with its roster.
+const ALL_PITCHERS = CONFIG.rosters.flatMap((r) => r.pitchers.map((p) => ({ ...p, roster: r.id })));
+const current = CONFIG.rosters.find((r) => r.id === 'current');
+const hof = CONFIG.rosters.find((r) => r.id === 'hof');
+
 // ------------------------------------------------------------------ config
 section('Config sanity');
-for (const p of CONFIG.pitchers) {
+check('two rosters: Current MLB and Hall of Fame', CONFIG.rosters.length === 2 && !!current && !!hof);
+check('pitcher ids are unique across rosters (best scores are keyed by id)',
+  new Set(ALL_PITCHERS.map((p) => p.id)).size === ALL_PITCHERS.length);
+for (const p of ALL_PITCHERS) {
   const bad = p.arsenal.filter((a) => !CONFIG.pitchTypes[a.type]);
   check(`${p.name}: arsenal uses known pitch types`, bad.length === 0, bad.map((a) => a.type).join(', '));
 }
-check('8 pitchers with targets 10,10,9,9,8,8,7,6',
-  CONFIG.pitchers.map((p) => p.target).join(',') === '10,10,9,9,8,8,7,6');
+for (const r of CONFIG.rosters) {
+  check(`${r.name}: 8 pitchers with targets 10,10,9,9,8,8,7,6`,
+    r.pitchers.map((p) => p.target).join(',') === '10,10,9,9,8,8,7,6');
+  check(`${r.name}: reaction time drops level by level`,
+    r.pitchers.every((p, i, a) => i === 0 || p.tempo < a[i - 1].tempo));
+}
+check('Hall of Fame is ranked: #8 first, the greatest (#1) is the final boss',
+  hof.pitchers.map((p) => p.rank).join(',') === '8,7,6,5,4,3,2,1');
 {
   const gap = (p) => {
     const ff = p.arsenal.find((a) => a.type === 'fourseam' || a.type === 'sinker');
     const ch = p.arsenal.find((a) => a.type === 'changeup');
     return ff && ch ? ff.mph - ch.mph : 0;
   };
-  const skubal = CONFIG.pitchers[CONFIG.pitchers.length - 1];
-  const others = CONFIG.pitchers.slice(0, -1).map(gap);
+  const skubal = current.pitchers[current.pitchers.length - 1];
+  const others = current.pitchers.slice(0, -1).map(gap);
   check('Skubal has the biggest fastball/changeup speed gap',
     others.every((g) => gap(skubal) > g), `Skubal ${gap(skubal)} vs others ${others.join(',')}`);
 }
-check('Reaction time drops level by level',
-  CONFIG.pitchers.every((p, i, a) => i === 0 || p.tempo < a[i - 1].tempo));
 
 // ----------------------------------------------------------- hitting model
 section('Perfect swing is a home run against every pitcher');
-for (const p of CONFIG.pitchers) {
+for (const p of ALL_PITCHERS) {
   const rng = M.makeRng(1234 + p.id.length);
   let hrs = 0;
   let minDist = Infinity;
@@ -83,7 +95,7 @@ for (const [t, x, z] of [[0.02, 0, 0], [-0.02, 0, 0], [0, 0, 0.5 / 12], [0, 0, -
 }
 
 section('Badly mistimed swings are not home runs');
-for (const p of CONFIG.pitchers) {
+for (const p of ALL_PITCHERS) {
   const rng = M.makeRng(99);
   let anyHr = false;
   for (let i = 0; i < 300; i++) {
@@ -181,15 +193,67 @@ section('Round ends at 2:00');
 
 section('Progress');
 {
-  let save = M.defaultSave();
+  let save = M.defaultSave(CONFIG);
   const mk = (hr, longest) => ({ homeRuns: hr, longestHR: longest });
-  let res = M.applyRoundToSave(CONFIG, save, 0, mk(9, 410));
-  check('missing the target does not unlock level 2', !res.passed && res.save.unlocked === 1 && res.save.best.webb === 9);
-  res = M.applyRoundToSave(CONFIG, res.save, 0, mk(10, 405));
-  check('hitting the target unlocks level 2', res.passed && res.unlockedNew && res.save.unlocked === 2);
+  let res = M.applyRoundToSave(CONFIG, save, 'current', 0, mk(9, 410));
+  check('missing the target does not unlock level 2', !res.passed && res.save.unlocked.current === 1 && res.save.best.webb === 9);
+  res = M.applyRoundToSave(CONFIG, res.save, 'current', 0, mk(10, 405));
+  check('hitting the target unlocks level 2', res.passed && res.unlockedNew && res.save.unlocked.current === 2);
+  check('unlocking a Current MLB level leaves the Hall of Fame ladder alone', res.save.unlocked.hof === 1);
   check('best score and longest HR are kept per pitcher', res.save.best.webb === 10 && res.save.longest.webb === 410);
-  res = M.applyRoundToSave(CONFIG, { ...res.save, unlocked: 8 }, 7, mk(6, 440));
-  check('6 against Skubal wins the game', res.wonGame && res.save.champion);
+  res = M.applyRoundToSave(CONFIG, { ...res.save, unlocked: { ...res.save.unlocked, current: 8 } }, 'current', 7, mk(6, 440));
+  check('6 against Skubal wins Current MLB only', res.wonGame && res.save.champion.current && !res.save.champion.hof);
+  res = M.applyRoundToSave(CONFIG, res.save, 'hof', 0, mk(10, 420));
+  check('Hall of Fame has its own ladder', res.save.unlocked.hof === 2 && res.save.best.koufax === 10);
+  res = M.applyRoundToSave(CONFIG, { ...res.save, unlocked: { ...res.save.unlocked, hof: 8 } }, 'hof', 7, mk(6, 450));
+  check('6 against Walter Johnson wins the Hall of Fame', res.wonGame && res.save.champion.hof);
+}
+
+section('Saved progress from before rosters is kept');
+{
+  const old = { unlocked: 3, best: { webb: 12, sale: 10, yamamoto: 4 }, longest: { webb: 447 }, champion: false };
+  const s = M.normalizeSave(CONFIG, old);
+  check('old unlocks become Current MLB unlocks', s.unlocked.current === 3 && s.unlocked.hof === 1);
+  check('old best scores and longest HRs are kept', s.best.webb === 12 && s.best.yamamoto === 4 && s.longest.webb === 447);
+  check('old champion flag maps to Current MLB', M.normalizeSave(CONFIG, { ...old, unlocked: 8, champion: true }).champion.current === true);
+  check('a new-format save round-trips unchanged', JSON.stringify(M.normalizeSave(CONFIG, JSON.parse(JSON.stringify(s)))) === JSON.stringify(s));
+  check('garbage or missing saves fall back to a fresh start', M.normalizeSave(CONFIG, null).unlocked.current === 1 && M.normalizeSave(CONFIG, 'x').unlocked.hof === 1);
+  check('unlocks are clamped to the ladder', M.normalizeSave(CONFIG, { unlocked: 99 }).unlocked.current === 8 && M.normalizeSave(CONFIG, { unlocked: { hof: -3 } }).unlocked.hof === 1);
+}
+
+section('Difficulty (simulated batter, see tests/difficulty.js)');
+{
+  const { difficultyTable } = require('./difficulty.js');
+  const table = difficultyTable(CONFIG, 8000, 7);
+  const fmt = (rows, k) => rows.map((r) => r[k].toFixed(1)).join(' > ');
+  for (const r of CONFIG.rosters) {
+    const rows = table[r.id];
+    for (const k of ['beginner', 'average', 'good']) {
+      check(`${r.name}: each level is harder than the last (${k}: ${fmt(rows, k)})`,
+        rows.every((row, i) => i === 0 || row[k] < rows[i - 1][k]));
+    }
+    const boss = rows[rows.length - 1];
+    check(`${r.name}: a good player can beat the final boss (${boss.good.toFixed(1)} vs target ${boss.target})`, boss.good >= boss.target);
+    check(`${r.name}: an average player usually can't (${boss.average.toFixed(1)} vs target ${boss.target})`, boss.average < boss.target);
+  }
+  const cur = table.current, hofRows = table.hof;
+  check('a beginner beats level 1 (Logan Webb) on average', cur[0].beginner >= cur[0].target);
+  check('every Hall of Fame level is harder than the same Current MLB level',
+    hofRows.every((row, i) => row.average < cur[i].average && row.good < cur[i].good),
+    hofRows.map((row, i) => `L${i + 1} ${row.average.toFixed(1)} vs ${cur[i].average.toFixed(1)}`).join(', '));
+}
+{
+  let inside = true;
+  for (const p of ALL_PITCHERS) {
+    const rng = M.makeRng(5);
+    for (let i = 0; i < 500; i++) {
+      const q = M.generatePitch(CONFIG, p, rng);
+      const off = Math.hypot(q.previewCenter.x - q.target.x, q.previewCenter.z - q.target.z);
+      if (off > (p.previewFuzzIn || 0) / 12 + 1e-9) inside = false;
+    }
+  }
+  check('the location preview is never farther off than the pitcher\'s previewFuzzIn', inside);
+  check('Logan Webb\'s preview is exact', ALL_PITCHERS.find((p) => p.id === 'webb').previewFuzzIn === 0);
 }
 
 section('Player vs Player standings');

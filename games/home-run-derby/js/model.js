@@ -58,18 +58,28 @@
       z: (type.vBreakIn / 12) * pitcher.movement,
     };
     const realSec = cfg.pitch.releaseDistanceFt / (mph * MPH_TO_FPS);
+    // The location preview (if shown) is centered up to previewFuzzIn away from
+    // the true spot, so harder pitchers give only a rough idea of the location.
+    const fuzzFt = (pitcher.previewFuzzIn || 0) / 12;
+    const fuzzAngle = rng() * Math.PI * 2;
+    const fuzzDist = fuzzFt * Math.sqrt(rng());
     return {
       typeKey: choice.type,
       typeName: type.name,
       mph,
       flightTime: flightTime(cfg, pitcher, mph),
       releaseDistanceFt: cfg.pitch.releaseDistanceFt,
-      release: { x: armSign * cfg.pitch.releaseSideFt, z: cfg.pitch.releaseHeightFt },
+      release: {
+        x: armSign * (pitcher.releaseSideFt !== undefined ? pitcher.releaseSideFt : cfg.pitch.releaseSideFt),
+        z: pitcher.releaseHeightFt !== undefined ? pitcher.releaseHeightFt : cfg.pitch.releaseHeightFt,
+      },
       target,
       brk,
       lateness: type.lateness,
       // Sag of a gravity arc below its chord is g·t²/8; drawn for realism only.
       arcFt: (32.2 * realSec * realSec / 8) * cfg.pitch.gravityArcScale,
+      previewFuzzFt: fuzzFt,
+      previewCenter: { x: target.x + Math.cos(fuzzAngle) * fuzzDist, z: target.z + Math.sin(fuzzAngle) * fuzzDist },
     };
   }
 
@@ -261,30 +271,67 @@
 
   // ------------------------------------------------------------- progress
 
-  function defaultSave() {
-    return { unlocked: 1, best: {}, longest: {}, champion: false };
+  function getRoster(cfg, rosterId) {
+    return cfg.rosters.find((r) => r.id === rosterId) || cfg.rosters[0];
+  }
+
+  // Progress is tracked per roster: unlocked[rosterId] is how many levels are
+  // open, champion[rosterId] whether its final boss is beaten. best/longest are
+  // keyed by pitcher id (unique across rosters).
+  function defaultSave(cfg) {
+    const unlocked = {};
+    const champion = {};
+    for (const r of cfg.rosters) {
+      unlocked[r.id] = 1;
+      champion[r.id] = false;
+    }
+    return { unlocked, best: {}, longest: {}, champion, roster: cfg.rosters[0].id };
+  }
+
+  // Brings any stored save up to the current format. The first version had one
+  // ladder: `unlocked` was a number and `champion` a boolean; both belong to
+  // the first roster (the current MLB pitchers).
+  function normalizeSave(cfg, raw) {
+    const save = defaultSave(cfg);
+    if (!raw || typeof raw !== 'object') return save;
+    const first = cfg.rosters[0].id;
+    if (typeof raw.unlocked === 'number') save.unlocked[first] = raw.unlocked;
+    else if (raw.unlocked && typeof raw.unlocked === 'object') Object.assign(save.unlocked, raw.unlocked);
+    if (typeof raw.champion === 'boolean') save.champion[first] = raw.champion;
+    else if (raw.champion && typeof raw.champion === 'object') Object.assign(save.champion, raw.champion);
+    if (raw.best && typeof raw.best === 'object') save.best = { ...raw.best };
+    if (raw.longest && typeof raw.longest === 'object') save.longest = { ...raw.longest };
+    if (cfg.rosters.some((r) => r.id === raw.roster)) save.roster = raw.roster;
+    for (const r of cfg.rosters) {
+      const n = Number(save.unlocked[r.id]);
+      save.unlocked[r.id] = Number.isFinite(n) ? clamp(Math.floor(n), 1, r.pitchers.length) : 1;
+      save.champion[r.id] = save.champion[r.id] === true;
+    }
+    return save;
   }
 
   // Returns a new save after a finished round, plus what changed.
-  function applyRoundToSave(cfg, save, levelIndex, round) {
-    const p = cfg.pitchers[levelIndex];
+  function applyRoundToSave(cfg, save, rosterId, levelIndex, round) {
+    const roster = getRoster(cfg, rosterId);
+    const p = roster.pitchers[levelIndex];
     const next = {
-      unlocked: save.unlocked,
+      ...save,
+      unlocked: { ...save.unlocked },
       best: { ...save.best },
       longest: { ...save.longest },
-      champion: save.champion,
+      champion: { ...save.champion },
     };
     const passed = round.homeRuns >= p.target;
     const newBest = round.homeRuns > (next.best[p.id] || 0);
     if (newBest) next.best[p.id] = round.homeRuns;
     if (round.longestHR > (next.longest[p.id] || 0)) next.longest[p.id] = round.longestHR;
     let unlockedNew = false;
-    if (passed && levelIndex + 1 < cfg.pitchers.length && next.unlocked < levelIndex + 2) {
-      next.unlocked = levelIndex + 2;
+    if (passed && levelIndex + 1 < roster.pitchers.length && (next.unlocked[roster.id] || 1) < levelIndex + 2) {
+      next.unlocked[roster.id] = levelIndex + 2;
       unlockedNew = true;
     }
-    const wonGame = passed && levelIndex === cfg.pitchers.length - 1;
-    if (wonGame) next.champion = true;
+    const wonGame = passed && levelIndex === roster.pitchers.length - 1;
+    if (wonGame) next.champion[roster.id] = true;
     return { save: next, passed, newBest, unlockedNew, wonGame };
   }
 
@@ -309,7 +356,7 @@
     makeRng, pickPitchType, flightTime, generatePitch, ballPosition,
     fenceDistance, carryDistance, hangTime, evaluateSwing, takenPitch, describeResult,
     createRound, timeRemaining, pitchesRemaining, canPitch, startPitch, resolvePitch, updateRound,
-    defaultSave, applyRoundToSave,
+    getRoster, defaultSave, normalizeSave, applyRoundToSave,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = HRModel;
