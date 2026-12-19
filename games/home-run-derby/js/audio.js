@@ -15,6 +15,9 @@
     if (!ctx) {
       const AC = root.AudioContext || root.webkitAudioContext;
       if (!AC) return null;
+      // iPhone mutes web audio when the Ring/Silent switch is on silent unless
+      // the page says it's playing media, like a video (Safari 17+).
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* not supported */ }
       ctx = new AC();
       master = ctx.createGain();
       master.gain.value = muted ? 0 : 0.8;

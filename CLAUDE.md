@@ -23,17 +23,18 @@ add a game.
   2. Run `npm test` in `~/code/arcade`; if anything fails, stop and report.
   3. Run `git -C ~/code/arcade-live merge --ff-only main`. If it can't
      fast-forward, stop and report; never force it or edit the live copy.
-  4. Report what was released (`git -C ~/code/arcade-live log --oneline`). Game
+  4. Run `git -C ~/code/arcade push origin main live`. GitHub Pages publishes
+     `live` to https://gmarz.github.io/arcade/ a minute or two later. Never
+     force-push. If the push fails, report it; the local release still stands.
+  5. Report what was released (`git -C ~/code/arcade-live log --oneline`). Game
      and portal changes take effect on the iPads' next load. If the release
      touched `server/server.js`, tell the user the live server needs a restart;
      don't restart it yourself.
-- GitHub Pages publishes the `live` branch, so a release also updates the
-  files for the public site. **Never `git push`, during a release or
-  otherwise.** The user pushes to GitHub by hand, which is when the public
-  site changes.
+- Only push to GitHub as part of a release.
 - Don't release unless the user asks for it. If it's unclear whether they want
   a release or just a commit or a test, ask.
-- Roll back a release: `git -C ~/code/arcade-live reset --hard HEAD@{1}`.
+- Roll back a release: `git -C ~/code/arcade-live reset --hard HEAD@{1}`. Ask
+  before pushing a rollback to GitHub, since it needs a force-push.
 
 ## Commits
 
