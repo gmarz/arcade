@@ -1513,6 +1513,8 @@
     if (!paused) time += dt;
     frameReal = now;
     update(dt);
+    // Music runs from the first pitch until the round ends, and pauses with the game.
+    Sound.setMusic(screen === 'play' && !!g && !paused && g.round.clockStart !== null && g.phase !== 'end', g);
 
     buttons = [];
     ctx.clearRect(0, 0, W, H);

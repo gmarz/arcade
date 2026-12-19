@@ -218,12 +218,255 @@
     if (!ready()) return;
     if (!crowdBuf) crowdBuf = buildCrowdBuffer(ctx);
     crowdGraph(ctx, master, crowdBuf, ctx.currentTime, intensity);
+    duckMusic(1.5 + 1.5 * intensity);
   }
 
   // Renders the crowd offline (for auditioning mixes without playing them).
   function renderCrowd(intensity, mix) {
     const ac = new OfflineAudioContext(2, 44100 * CROWD_SEC, 44100);
     crowdGraph(ac, ac.destination, buildCrowdBuffer(ac, mix), 0, intensity);
+    return ac.startRendering();
+  }
+
+  // ------------------------------------------------------------------ music
+  // An original 80s arena-rock loop in F# minor: detuned synth-brass lead with
+  // a dotted-eighth echo, octave-pumping bass, pads, and big drums. It runs
+  // in 24-bar cycles: 8 bars of groove, then 16 with the lead on top.
+  const MUSIC_DEFAULTS = { enabled: true, volume: 0.35, bpm: 118, duckOnHomeRun: 0.4 };
+  const musicCfg = () => ({ ...MUSIC_DEFAULTS, ...((root.CONFIG && root.CONFIG.music) || {}) });
+  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  // Lead melody per bar as [midi note or null for rest, length in eighths].
+  const LEAD = [
+    [[66, 2], [69, 1], [71, 1], [73, 3], [71, 1]],
+    [[74, 2], [73, 1], [71, 1], [69, 4]],
+    [[71, 2], [73, 1], [74, 1], [76, 3], [74, 1]],
+    [[73, 4], [null, 2], [66, 1], [69, 1]],
+    [[71, 2], [74, 1], [73, 1], [71, 2], [69, 2]],
+    [[69, 2], [71, 1], [73, 1], [74, 4]],
+    [[76, 2], [78, 1], [76, 1], [74, 2], [73, 2]],
+    [[71, 4], [68, 2], [71, 2]],
+  ];
+  // F#m  D  E  F#m | Bm  D  E  E
+  const CHORDS = [[54, 57, 61], [50, 54, 57], [52, 56, 59], [54, 57, 61], [47, 50, 54], [50, 54, 57], [52, 56, 59], [52, 56, 59]];
+  const ROOTS = [42, 38, 40, 42, 35, 38, 40, 40];
+
+  // Builds the instruments on any context (live or offline). scheduleBar(b, t)
+  // queues bar number b starting at time t.
+  function createMusic(ac, dest, noiseBuf, bpm) {
+    const beat = 60 / bpm;
+    const eighth = beat / 2;
+    const barSec = beat * 4;
+
+    // Lead gets an 80s dotted-eighth echo.
+    const leadBus = ac.createGain();
+    leadBus.connect(dest);
+    const delay = ac.createDelay(2);
+    delay.delayTime.value = eighth * 3;
+    const fb = ac.createGain();
+    fb.gain.value = 0.3;
+    const wet = ac.createGain();
+    wet.gain.value = 0.3;
+    const dlp = ac.createBiquadFilter();
+    dlp.type = 'lowpass';
+    dlp.frequency.value = 2500;
+    leadBus.connect(delay);
+    delay.connect(dlp).connect(fb).connect(delay);
+    dlp.connect(wet).connect(dest);
+
+    const env = (t, attack, peak, hold, release) => {
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + attack);
+      g.gain.setValueAtTime(peak, t + attack + hold);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + attack + hold + release);
+      return g;
+    };
+    const noise = (t, dur) => {
+      const src = ac.createBufferSource();
+      src.buffer = noiseBuf;
+      src.start(t, Math.random() * 1.5, dur);
+      return src;
+    };
+    const osc = (type, freq, detune, t, dur, to) => {
+      const o = ac.createOscillator();
+      o.type = type;
+      o.frequency.value = freq;
+      o.detune.value = detune;
+      o.connect(to);
+      o.start(t);
+      o.stop(t + dur);
+    };
+
+    function lead(m, t, dur) {
+      const g = env(t, 0.015, 0.06, Math.max(0, dur * 0.85 - 0.015), 0.12);
+      g.connect(leadBus);
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 2;
+      lp.frequency.setValueAtTime(900, t);
+      lp.frequency.exponentialRampToValueAtTime(3400, t + 0.04);
+      lp.frequency.exponentialRampToValueAtTime(1800, t + 0.3);
+      lp.connect(g);
+      for (const cents of [-9, 0, 9]) osc('sawtooth', mtof(m), cents, t, dur + 0.2, lp);
+      osc('square', mtof(m - 12), 0, t, dur + 0.2, lp);
+    }
+
+    function pad(chord, t, dur) {
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1300;
+      const g = env(t, 0.12, 0.022, dur - 0.2, 0.3);
+      lp.connect(g).connect(dest);
+      for (const m of chord) for (const cents of [-12, 12]) osc('sawtooth', mtof(m), cents, t, dur + 0.4, lp);
+    }
+
+    function bass(m, t) {
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 4;
+      lp.frequency.setValueAtTime(1100, t);
+      lp.frequency.exponentialRampToValueAtTime(300, t + 0.12);
+      const g = env(t, 0.005, 0.16, 0.05, 0.12);
+      lp.connect(g).connect(dest);
+      osc('sawtooth', mtof(m), 0, t, 0.25, lp);
+    }
+
+    function kick(t) {
+      const o = ac.createOscillator();
+      o.frequency.setValueAtTime(150, t);
+      o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+      o.connect(env(t, 0.002, 0.8, 0.02, 0.28)).connect(dest);
+      o.start(t);
+      o.stop(t + 0.4);
+    }
+
+    // Snare with a gated-reverb style tail, the 80s signature.
+    function snare(t, vel) {
+      const bp = ac.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1900;
+      bp.Q.value = 0.8;
+      noise(t, 0.35).connect(bp);
+      bp.connect(env(t, 0.002, 0.45 * vel, 0.0, 0.16)).connect(dest);
+      const tail = ac.createBiquadFilter();
+      tail.type = 'lowpass';
+      tail.frequency.value = 5000;
+      noise(t, 0.3).connect(tail);
+      const gate = ac.createGain();
+      gate.gain.setValueAtTime(0.0001, t);
+      gate.gain.linearRampToValueAtTime(0.12 * vel, t + 0.01);
+      gate.gain.setValueAtTime(0.12 * vel, t + 0.2);
+      gate.gain.linearRampToValueAtTime(0.0001, t + 0.24);
+      tail.connect(gate).connect(dest);
+      const body = env(t, 0.002, 0.25 * vel, 0, 0.08);
+      body.connect(dest);
+      osc('triangle', 190, 0, t, 0.1, body);
+    }
+
+    function hat(t, level) {
+      const hp = ac.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 7000;
+      noise(t, 0.05).connect(hp);
+      hp.connect(env(t, 0.001, level, 0, 0.035)).connect(dest);
+    }
+
+    function scheduleBar(b, t) {
+      const i = b % 8;
+      const section = Math.floor(b / 8) % 3; // 0 = groove, 1-2 = full with lead
+      const lastOfSection = i === 7;
+      pad(CHORDS[i], t, barSec);
+      for (let e = 0; e < 8; e++) bass(ROOTS[i] + (e % 2 ? 12 : 0), t + e * eighth);
+      kick(t);
+      kick(t + 2 * beat);
+      if (section > 0) kick(t + 3.5 * eighth);
+      if (lastOfSection) {
+        // Snare fill into the next section.
+        snare(t + beat, 1);
+        for (let k = 0; k < 8; k++) snare(t + 2 * beat + k * (beat / 4), 0.45 + k * 0.07);
+      } else {
+        snare(t + beat, 1);
+        snare(t + 3 * beat, 1);
+      }
+      for (let e = 0; e < 8; e++) if (section > 0 || e % 2 === 0) hat(t + e * eighth, e % 2 ? 0.05 : 0.08);
+      if (section > 0) {
+        let at = t;
+        for (const [m, len] of LEAD[i]) {
+          if (m !== null) lead(m, at, len * eighth);
+          at += len * eighth;
+        }
+      }
+    }
+
+    return { scheduleBar, barSec };
+  }
+
+  // Live playback. setMusic(on, token) is called every frame; a new token
+  // (a new round) starts the song from the top, the same token resumes it.
+  let musicSession = null;
+  let musicPos = { token: null, bar: 0 };
+
+  function setMusic(on, token) {
+    if (!ctx) return;
+    if (musicSession && on && musicSession.token === token) return;
+    if (musicSession) stopMusic();
+    const cfg = musicCfg();
+    if (!on || !cfg.enabled) return;
+    if (musicPos.token !== token) musicPos = { token, bar: 0 };
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.0001, ctx.currentTime);
+    bus.gain.exponentialRampToValueAtTime(cfg.volume, ctx.currentTime + 0.4);
+    bus.connect(master);
+    const engine = createMusic(ctx, bus, noise, cfg.bpm);
+    const session = { token, bus, engine, next: ctx.currentTime + 0.05, volume: cfg.volume };
+    const pump = () => {
+      while (session.next < ctx.currentTime + 0.3) {
+        engine.scheduleBar(musicPos.bar, session.next);
+        session.next += engine.barSec;
+        musicPos.bar++;
+      }
+    };
+    pump();
+    session.timer = setInterval(pump, 50);
+    musicSession = session;
+  }
+
+  function stopMusic() {
+    const s = musicSession;
+    musicSession = null;
+    clearInterval(s.timer);
+    const t = ctx.currentTime;
+    s.bus.gain.cancelScheduledValues(t);
+    s.bus.gain.setValueAtTime(s.bus.gain.value, t);
+    s.bus.gain.linearRampToValueAtTime(0, t + 0.4);
+    setTimeout(() => s.bus.disconnect(), 3000); // notes already queued play into silence
+  }
+
+  function duckMusic(seconds) {
+    if (!musicSession) return;
+    const g = musicSession.bus.gain;
+    const t = ctx.currentTime;
+    const v = musicSession.volume;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(v * musicCfg().duckOnHomeRun, t, 0.08);
+    g.setTargetAtTime(v, t + seconds, 0.5);
+  }
+
+  // Renders `bars` bars offline (for previewing without playing).
+  function renderMusic(bars) {
+    const cfg = musicCfg();
+    const sr = 44100;
+    const barSec = 240 / cfg.bpm;
+    const ac = new OfflineAudioContext(2, Math.ceil(sr * (bars * barSec + 1)), sr);
+    const nb = ac.createBuffer(1, sr * 3, sr);
+    const d = nb.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const out = ac.createGain();
+    out.gain.value = cfg.volume;
+    out.connect(ac.destination);
+    const engine = createMusic(ac, out, nb, cfg.bpm);
+    for (let b = 0; b < bars; b++) engine.scheduleBar(b, 0.05 + b * engine.barSec);
     return ac.startRendering();
   }
 
@@ -246,7 +489,8 @@
   }
 
   root.Sound = {
-    unlock, crack, whiff, mitt, crowd, click, fanfare, renderCrowd,
+    unlock, crack, whiff, mitt, crowd, click, fanfare, renderCrowd, setMusic, renderMusic,
+    musicPlaying: () => !!musicSession,
     isMuted: () => muted,
     toggleMute: () => setMuted(!muted),
   };

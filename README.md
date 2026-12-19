@@ -94,6 +94,9 @@ Other useful knobs:
 - `pacing.*`: windup length, delay between pitches, and how long the flight
   cutaway lasts. These affect how many pitches fit in 2:00.
 - `park.lineFt` / `park.centerFt`: fence distances.
+- `music.*`: background music on/off, volume, tempo, and how much it dips
+  while the crowd cheers. The music is an original 80s arena-rock loop
+  synthesized in `js/audio.js`.
 - `pitchTypes.*`: break (in inches) and how late each pitch moves.
 
 After changing hitting or park numbers, run `node tests/verify.js` to make sure

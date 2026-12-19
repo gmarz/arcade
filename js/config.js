@@ -176,6 +176,13 @@ const CONFIG = {
     fieldViewPxPerFt: 1.3,
   },
 
+  music: {
+    enabled: true,           // background music during a round (starts on the first pitch)
+    volume: 0.35,            // music level; sound effects are at 1
+    bpm: 118,
+    duckOnHomeRun: 0.4,      // music dips to this fraction while the crowd cheers
+  },
+
   versus: {
     minPlayers: 2,
     maxPlayers: 4,           // the most players in a Player vs Player match
