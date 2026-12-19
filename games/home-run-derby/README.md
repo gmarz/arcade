@@ -17,6 +17,12 @@ calls for the next one sooner.
 
   Progress and best scores are saved. Saves from before rosters existed count
   as Current MLB progress.
+
+  **Spoiler:** beating the Hall of Fame unlocks a hidden bonus round against
+  Babe Ruth, "The Babe" (an ace lefty before he was a slugger). He gives no
+  location hint, the least reaction time, and the most movement in the game;
+  3 home runs off him earns the BEAT THE BABE title. He's the `babe` roster in
+  `js/config.js` (`hidden: true`, `unlockedBy: 'hof'`).
 - **Player vs Player**: 2–4 players (`versus.maxPlayers`) enter their names and
   pick a pitcher (any from either roster, unlocked or not) and how many pitches each
   player gets (5 to 25 in steps of 5, `versus.pitchCountStep`). Each player bats

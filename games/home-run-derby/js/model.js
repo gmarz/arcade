@@ -267,6 +267,17 @@
     return cfg.rosters.find((r) => r.id === rosterId) || cfg.rosters[0];
   }
 
+  // A hidden roster (the bonus round) only appears once the roster it's
+  // unlockedBy has been beaten.
+  function rosterAvailable(cfg, save, rosterId) {
+    const r = cfg.rosters.find((x) => x.id === rosterId);
+    return !!r && (!r.hidden || !!(save.champion && save.champion[r.unlockedBy]));
+  }
+
+  function availableRosters(cfg, save) {
+    return cfg.rosters.filter((r) => rosterAvailable(cfg, save, r.id));
+  }
+
   // Progress is tracked per roster: unlocked[rosterId] is how many levels are
   // open, champion[rosterId] whether its final boss is beaten. best/longest are
   // keyed by pitcher id (unique across rosters).
@@ -299,6 +310,7 @@
       save.unlocked[r.id] = Number.isFinite(n) ? clamp(Math.floor(n), 1, r.pitchers.length) : 1;
       save.champion[r.id] = save.champion[r.id] === true;
     }
+    if (!rosterAvailable(cfg, save, save.roster)) save.roster = cfg.rosters[0].id;
     return save;
   }
 
@@ -348,7 +360,7 @@
     makeRng, pickPitchType, flightTime, generatePitch, ballPosition,
     fenceDistance, carryDistance, hangTime, evaluateSwing, takenPitch, describeResult,
     createRound, pitchesRemaining, canPitch, startPitch, resolvePitch, updateRound,
-    getRoster, defaultSave, normalizeSave, applyRoundToSave,
+    getRoster, rosterAvailable, availableRosters, defaultSave, normalizeSave, applyRoundToSave,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = HRModel;

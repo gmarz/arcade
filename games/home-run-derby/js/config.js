@@ -107,7 +107,7 @@ const CONFIG = {
   //   rank         (Hall of Fame) all-time rank shown on the card, 1 = greatest
   //   arsenal      pitch, speed, and how often it's thrown (weights are relative)
   rosters: [
-    { id: 'current', name: 'Current MLB', short: 'MLB', blurb: "Today's best arms", pitchers: [
+    { id: 'current', name: 'Current MLB', short: 'MLB', blurb: "Today's best arms", badge: 'CURRENT MLB CHAMPION', pitchers: [
         { id: 'webb', name: 'Logan Webb', throws: 'R', target: 10,
           tempo: 1.30, movement: 0.45, spread: 0.45, previewFuzzIn: 0,
           arsenal: [
@@ -172,7 +172,7 @@ const CONFIG = {
 
     // The greatest of all time, ranked; #1 is the final boss. Speeds for
     // pre-radar-gun pitchers are estimates.
-    { id: 'hof', name: 'Hall of Fame', short: 'HOF', blurb: 'The greatest of all time, ranked. Tougher.', pitchers: [
+    { id: 'hof', name: 'Hall of Fame', short: 'HOF', blurb: 'The greatest of all time, ranked. Tougher.', badge: 'HALL OF FAME CHAMPION', pitchers: [
       { id: 'koufax', name: 'Sandy Koufax', throws: 'L', target: 10, rank: 8,
         tempo: 1.23, movement: 0.50, spread: 0.45, previewFuzzIn: 1.5,
         arsenal: [
@@ -229,6 +229,21 @@ const CONFIG = {
         arsenal: [
           { type: 'fourseam', mph: 97, weight: 6 },
           { type: 'curveball', mph: 80, weight: 4 },
+        ] },
+    ] },
+
+    // Easter egg: hidden until the Hall of Fame ladder is beaten (unlockedBy).
+    // Before he was a slugger, Babe Ruth was an ace lefty for Boston. Here he's
+    // nearly impossible: no location hint, the least reaction time in the game,
+    // the most movement, and a big speed gap.
+    { id: 'babe', name: 'Bonus Round', short: 'BONUS', blurb: 'One more pitcher wants a word.',
+      badge: 'BEAT THE BABE', hidden: true, unlockedBy: 'hof', pitchers: [
+      { id: 'ruth', name: 'Babe Ruth', nickname: 'The Babe', throws: 'L', target: 3,
+        tempo: 0.75, movement: 1.30, spread: 1.12, previewLocation: false, previewFuzzIn: 0,
+        arsenal: [
+          { type: 'fourseam', mph: 96, weight: 5 },
+          { type: 'curveball', mph: 77, weight: 3 },
+          { type: 'changeup', mph: 82, weight: 2 },
         ] },
     ] },
   ],
