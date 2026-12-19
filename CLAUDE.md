@@ -16,10 +16,19 @@ add a game.
   Someone may be mid-game, and saved progress is per origin (host + port), so
   moving off 8080 hides their progress.
 - Test changes with a second server: `npm start -- --port 8081`.
-- Release only when the user asks: commit on `main`, run `npm test`, then
-  `git -C ~/code/arcade-live merge --ff-only main`. Game and portal changes need
-  no restart; only `server/server.js` changes need the live server restarted
-  (ask first).
+- **When the user asks to release, in any words ("release", "ship it", "push it
+  live", "put it on the iPads"), release right away without asking again:**
+  1. If `~/code/arcade` has uncommitted changes, stop and ask whether to commit
+     them first (never commit on your own as part of a release).
+  2. Run `npm test` in `~/code/arcade`; if anything fails, stop and report.
+  3. Run `git -C ~/code/arcade-live merge --ff-only main`. If it can't
+     fast-forward, stop and report; never force it or edit the live copy.
+  4. Report what was released (`git -C ~/code/arcade-live log --oneline`). Game
+     and portal changes take effect on the iPads' next load. If the release
+     touched `server/server.js`, tell the user the live server needs a restart;
+     don't restart it yourself.
+- Don't release unless the user asks for it. If it's unclear whether they want
+  a release or just a commit or a test, ask.
 - Roll back a release: `git -C ~/code/arcade-live reset --hard HEAD@{1}`.
 
 ## Constraints
