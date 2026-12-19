@@ -72,8 +72,10 @@ game, reloading on the iPad picks up the change.
 
 The version is `YYYY.MM.DD.N`: the date of the latest commit and which
 commit of that day it is, so `2026.12.19.9` is the ninth commit on December
-19, 2026. Home Run Derby shows it in the corner of its title screen. A git hook
-updates it on every commit; turn the hook on once per clone:
+19, 2026. Home Run Derby shows it in the corner of every screen. A git hook
+updates it on every commit and adds it to the script and stylesheet links
+(`js/game.js?v=2026.12.19.9`), so browsers load the new files right after a
+release instead of a cached copy. Turn the hook on once per clone:
 
 ```
 git config core.hooksPath .githooks

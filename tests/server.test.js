@@ -64,7 +64,7 @@ function listen(server) {
   const server = createServer();
   const port = await listen(server);
   const portal = await get(port, '/');
-  check('/ serves the portal', portal.status === 200 && portal.body.includes('"portal/portal.js"') && portal.headers['content-type'].startsWith('text/html'));
+  check('/ serves the portal', portal.status === 200 && portal.body.includes('src="portal/portal.js') && portal.headers['content-type'].startsWith('text/html'));
   const api = await get(port, '/api/games');
   check('/api/games returns JSON', api.status === 200 && JSON.parse(api.body).games.some((g) => g.id === 'home-run-derby'));
   const info = await get(port, '/api/info');

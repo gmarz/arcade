@@ -2,6 +2,9 @@
 // Stamps the version on every commit: YYYY.MM.DD.N, where N is this commit's
 // number that day (the day's first commit is .1). Writes it into each file
 // listed below and stages it, so the commit carries its own version.
+// It's also added to the script and stylesheet links in PAGES (game.js?v=...),
+// so browsers fetch the new files after a release instead of a cached copy
+// (GitHub Pages lets browsers cache files for 10 minutes).
 // Enabled with: git config core.hooksPath .githooks
 'use strict';
 const { execFileSync } = require('child_process');
@@ -9,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 
 const FILES = ['games/home-run-derby/js/version.js'];
+const PAGES = ['index.html', 'games/home-run-derby/index.html'];
 const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 
 const now = new Date();
@@ -31,5 +35,16 @@ for (const rel of FILES) {
   }
   fs.writeFileSync(file, next);
   execFileSync('git', ['add', rel], { cwd: ROOT });
+}
+// Local .js and .css links only, so external URLs are left alone.
+const LINK = /((?:src|href)="(?![a-z]+:|\/\/)[^"?]+\.(?:js|css))(?:\?v=[^"]*)?"/g;
+for (const rel of PAGES) {
+  const file = path.join(ROOT, rel);
+  const src = fs.readFileSync(file, 'utf8');
+  const next = src.replace(LINK, `$1?v=${version}"`);
+  if (next !== src) {
+    fs.writeFileSync(file, next);
+    execFileSync('git', ['add', rel], { cwd: ROOT });
+  }
 }
 console.log(`Version ${version}`);

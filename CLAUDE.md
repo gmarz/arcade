@@ -42,9 +42,11 @@ add a game.
   uncommitted, and say it's ready. A request like "commit after each change"
   covers only the work it came with.
 - Every commit stamps a version, `YYYY.MM.DD.N` (the Nth commit that day), into
-  `games/home-run-derby/js/version.js` via `.githooks/pre-commit`. It needs
+  `games/home-run-derby/js/version.js`, and onto the script and stylesheet
+  links in `index.html` and the game's `index.html` (`?v=...`), via
+  `.githooks/pre-commit`. It needs
   `git config core.hooksPath .githooks` (set in this clone). Don't edit
-  `version.js` by hand, and don't skip the hook (`--no-verify`).
+  `version.js` or those `?v=` values by hand, and don't skip the hook (`--no-verify`).
 
 ## Constraints
 
