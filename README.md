@@ -1,8 +1,20 @@
 # Home Run Derby Pro 2027
 
 A browser home run derby. You're always the batter. You get 25 pitches or 2:00
-on the clock, whichever runs out first, and only home runs count. Clear each
-pitcher's target to unlock the next one, and beat Tarik Skubal to become champion.
+on the clock, whichever runs out first, and only home runs count.
+
+## Modes
+
+- **Pitcher Challenge**: clear each pitcher's home run target to unlock the
+  next one, and beat Tarik Skubal to become champion. Progress and best scores
+  are saved.
+- **Player vs Player**: 2–4 players (`versus.maxPlayers`) enter their names and
+  pick a pitcher (any of the 8, unlocked or not) and how many pitches each
+  player gets (5 to 25 in steps of 5, `versus.pitchCountStep`). Each player bats
+  one round in turn, passing the device between rounds. Most home runs wins; a tie
+  goes to the longest home run, and if that's tied too the players share the
+  win. Versus rounds don't affect Pitcher Challenge progress. Names and the
+  last pitcher are remembered for next time.
 
 ## Run it
 
@@ -35,7 +47,8 @@ This checks that a perfect swing is a home run against every pitcher (2,000
 pitches each), that swings 90+ ms early or late never are, that early pulls,
 late goes the other way, under is a pop-up, and over is a grounder, that a round
 ends at 25 pitches or at 2:00 (a ball already in flight at 0:00 still counts),
-and that unlocking works.
+that unlocking works, and that Player vs Player standings and tiebreaks rank
+correctly.
 
 ## How hitting works
 

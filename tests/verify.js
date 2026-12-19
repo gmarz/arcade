@@ -192,5 +192,24 @@ section('Progress');
   check('6 against Skubal wins the game', res.wonGame && res.save.champion);
 }
 
+section('Player vs Player standings');
+{
+  const P = (name, homeRuns, longestHR) => ({ name, homeRuns, longestHR });
+  let r = M.rankPlayers([P('Ann', 4, 410), P('Ben', 7, 402), P('Cy', 5, 450)]);
+  check('most home runs wins', r.winners.length === 1 && r.winners[0].name === 'Ben' && r.ranked.map((p) => p.name).join() === 'Ben,Cy,Ann');
+  r = M.rankPlayers([P('Ann', 6, 410), P('Ben', 6, 433)]);
+  check('a home run tie goes to the longest home run', r.winners.length === 1 && r.winners[0].name === 'Ben' && r.ranked[1].rank === 2);
+  r = M.rankPlayers([P('Ann', 6, 410), P('Ben', 6, 410), P('Cy', 2, 400)]);
+  check('a full tie shares the win', r.winners.length === 2 && r.ranked[2].rank === 3);
+  r = M.rankPlayers([P('Ann', 0, 0), P('Ben', 0, 0)]);
+  check('nobody homering is a tie', r.winners.length === 2);
+  const short = M.createRound(CONFIG, 10);
+  let thrown = 0;
+  for (let t = 0; M.canPitch(short, t); t += 2) { M.startPitch(short, t); M.resolvePitch(short, t + 1, M.takenPitch()); thrown++; }
+  check('a 10-pitch versus round ends after 10 pitches', thrown === 10 && short.over);
+  check('rounds default to the configured length', M.createRound(CONFIG).maxPitches === CONFIG.round.maxPitches);
+  check(`max players (${CONFIG.versus.maxPlayers}) is at least min players (${CONFIG.versus.minPlayers})`, CONFIG.versus.maxPlayers >= CONFIG.versus.minPlayers && CONFIG.versus.minPlayers >= 2);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

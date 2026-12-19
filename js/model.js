@@ -201,9 +201,10 @@
   // starts on the first pitch. A pitch that's already thrown when time runs out
   // still resolves and counts. `now` is any monotonic time in seconds.
 
-  function createRound(cfg) {
+  // maxPitches overrides the configured round length (used by Player vs Player).
+  function createRound(cfg, maxPitches) {
     return {
-      maxPitches: cfg.round.maxPitches,
+      maxPitches: maxPitches || cfg.round.maxPitches,
       timeLimit: cfg.round.timeLimitSec,
       clockStart: null,
       pitchesThrown: 0,
@@ -287,7 +288,24 @@
     return { save: next, passed, newBest, unlockedNew, wonGame };
   }
 
+  // ---------------------------------------------------------------- versus
+  // Ranks players by home runs, breaking ties with the longest home run.
+  // Players still tied on both share a rank; everyone at rank 1 is a winner.
+  function rankPlayers(players) {
+    const sorted = players
+      .map((p, i) => ({ ...p, order: i }))
+      .sort((a, b) => (b.homeRuns - a.homeRuns) || (b.longestHR - a.longestHR) || (a.order - b.order));
+    let rank = 0;
+    sorted.forEach((p, i) => {
+      const prev = sorted[i - 1];
+      if (!prev || prev.homeRuns !== p.homeRuns || prev.longestHR !== p.longestHR) rank = i + 1;
+      p.rank = rank;
+    });
+    return { ranked: sorted, winners: sorted.filter((p) => p.rank === 1) };
+  }
+
   const HRModel = {
+    rankPlayers,
     makeRng, pickPitchType, flightTime, generatePitch, ballPosition,
     fenceDistance, carryDistance, hangTime, evaluateSwing, takenPitch, describeResult,
     createRound, timeRemaining, pitchesRemaining, canPitch, startPitch, resolvePitch, updateRound,

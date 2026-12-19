@@ -49,3 +49,124 @@ body {
 @media (orientation: portrait) and (pointer: coarse) {
   #rotate { display: flex; }
 }
+
+/* Player vs Player setup form, layered over the canvas */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+#versus-form {
+  width: min(520px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 22px 26px;
+  border-radius: 16px;
+  background: rgba(8, 16, 28, 0.94);
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+
+#versus-form h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 900;
+  text-align: center;
+}
+
+#versus-form .sub {
+  margin: 4px 0 16px;
+  color: #c4d0de;
+  text-align: center;
+}
+
+#versus-form .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 0;
+}
+
+#versus-form .label {
+  font-weight: 700;
+  color: #9fb3c8;
+  min-width: 80px;
+}
+
+#versus-form input,
+#versus-form select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 18px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+#versus-form select option {
+  color: #000;
+}
+
+#versus-form input:focus,
+#versus-form select:focus {
+  outline: none;
+  border-color: #ffd24a;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+#versus-form button {
+  font: inherit;
+  font-weight: 800;
+  font-size: 18px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  padding: 8px 18px;
+  cursor: pointer;
+}
+
+#versus-form button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+#versus-form .stepper button {
+  width: 44px;
+  padding: 6px 0;
+}
+
+#versus-form .actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 18px;
+}
+
+#versus-form button.primary {
+  background: #f5b800;
+  border-color: #ffe28a;
+  color: #1a1200;
+  padding: 10px 28px;
+}

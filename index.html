@@ -10,6 +10,34 @@
 </head>
 <body>
   <canvas id="game" aria-label="Home Run Derby Pro 2027"></canvas>
+  <!-- Player vs Player setup. Real inputs so phone keyboards work for names. -->
+  <div id="versus-setup" class="overlay" hidden>
+    <form id="versus-form" autocomplete="off">
+      <h1>Player vs Player</h1>
+      <p class="sub">Everyone faces the same pitcher. Most home runs wins.</p>
+      <div class="row">
+        <span class="label">Players</span>
+        <div class="stepper">
+          <button type="button" id="vs-minus" aria-label="Fewer players">−</button>
+          <span id="vs-count">2</span>
+          <button type="button" id="vs-plus" aria-label="More players">+</button>
+        </div>
+      </div>
+      <div id="vs-names"></div>
+      <div class="row">
+        <label class="label" for="vs-pitcher">Pitcher</label>
+        <select id="vs-pitcher"></select>
+      </div>
+      <div class="row">
+        <label class="label" for="vs-pitches">Pitches</label>
+        <select id="vs-pitches"></select>
+      </div>
+      <div class="actions">
+        <button type="button" id="vs-back" class="secondary">Back</button>
+        <button type="submit" class="primary">Play ball</button>
+      </div>
+    </form>
+  </div>
   <div id="rotate">
     <div>
       <div class="icon">⟳</div>

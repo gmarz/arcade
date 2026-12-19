@@ -176,7 +176,15 @@ const CONFIG = {
     fieldViewPxPerFt: 1.3,
   },
 
+  versus: {
+    minPlayers: 2,
+    maxPlayers: 4,           // the most players in a Player vs Player match
+    nameMaxLength: 14,
+    pitchCountStep: 5,       // pitches-per-turn choices go up in this step, to round.maxPitches
+  },
+
   storageKey: 'hrdp2027.save.v1',
+  versusStorageKey: 'hrdp2027.versus.v1',
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = CONFIG;

@@ -50,7 +50,7 @@
   // ------------------------------------------------------------------ state
 
   let save = loadSave();
-  let screen = 'title'; // title | select | play | results | champion
+  let screen = 'title'; // title | select | play | results | champion | versusSetup | turnResults | versusResults
   let time = 0;         // game clock in seconds; stops while paused
   let frameReal = performance.now() / 1000;
   let paused = false;
@@ -61,6 +61,7 @@
   let confirmReset = false;
   let g = null;         // the current round's game state
   let confetti = [];
+  let match = null;     // Player vs Player match; null in Pitcher Challenge
 
   // Event time with sub-frame precision, so swing timing doesn't depend on frame rate.
   function eventTime() {
@@ -475,8 +476,9 @@
   function newGame(level) {
     g = {
       level,
+      versus: !!match,
       pitcher: C.pitchers[level],
-      round: M.createRound(C),
+      round: M.createRound(C, match ? match.pitches : undefined),
       phase: 'intro',
       phaseStart: time,
       pitch: null,
@@ -588,7 +590,7 @@
   }
 
   function update(dt) {
-    if (screen === 'champion') updateConfetti(dt);
+    if (screen === 'champion' || screen === 'versusResults') updateConfetti(dt);
     if (screen !== 'play' || paused) return;
     const P = C.pacing;
     const age = time - g.phaseStart;
@@ -665,6 +667,22 @@
   }
 
   function finishRound() {
+    if (g.versus) {
+      const pl = match.players[match.turn];
+      pl.homeRuns = g.round.homeRuns;
+      pl.longestHR = g.round.longestHR;
+      pl.played = true;
+      match.turn++;
+      if (match.turn >= match.players.length) {
+        screen = 'versusResults';
+        startConfetti();
+        Sound.fanfare(true);
+        Sound.crowd(0.8);
+      } else {
+        screen = 'turnResults';
+      }
+      return;
+    }
     const res = M.applyRoundToSave(C, save, g.level, g.round);
     save = res.save;
     writeSave();
@@ -788,9 +806,15 @@
 
     drawFeedback();
     if (g.phase === 'intro') {
-      panel(W / 2 - 260, 120, 520, 90);
-      text(`${g.pitcher.name} is on the mound`, W / 2, 150, 28, '#fff');
-      text(`Hit ${g.pitcher.target} home runs to advance`, W / 2, 185, 20, '#ffd24a', 'center', 600);
+      panel(W / 2 - 300, 120, 600, 90);
+      if (g.versus) {
+        const toBeat = versusScoreToBeat();
+        fitText(`${currentPlayer().name}, you're up against ${g.pitcher.name}`, W / 2, 150, 570, 28, '#fff');
+        text(toBeat === null ? 'Set the score to beat' : `Score to beat: ${toBeat} HR`, W / 2, 185, 20, '#ffd24a', 'center', 600);
+      } else {
+        text(`${g.pitcher.name} is on the mound`, W / 2, 150, 28, '#fff');
+        text(`Hit ${g.pitcher.target} home runs to advance`, W / 2, 185, 20, '#ffd24a', 'center', 600);
+      }
     }
     if (lastPointerType === 'touch') drawTouchControls();
     else text('Mouse: aim   Click / Space: swing   N: next pitch   P: pause   M: mute', W / 2, H - 16, 15, 'rgba(255,255,255,0.6)', 'center', 500);
@@ -856,13 +880,20 @@
     const r = g.round;
     ctx.fillStyle = 'rgba(6,12,22,0.95)';
     ctx.fillRect(0, 0, W, 64);
-    text(`LEVEL ${g.level + 1}`, 20, 20, 14, '#9fb3c8', 'left', 700);
-    fitText(g.pitcher.name.toUpperCase(), 20, 43, 260, 22, '#fff', 'left', 800);
+    if (g.versus) {
+      fitText(`PLAYER ${match.turn + 1} OF ${match.players.length} · VS ${g.pitcher.name.toUpperCase()}`, 20, 20, 280, 14, '#9fb3c8', 'left', 700);
+      fitText(currentPlayer().name.toUpperCase(), 20, 43, 260, 22, '#fff', 'left', 800);
+    } else {
+      text(`LEVEL ${g.level + 1}`, 20, 20, 14, '#9fb3c8', 'left', 700);
+      fitText(g.pitcher.name.toUpperCase(), 20, 43, 260, 22, '#fff', 'left', 800);
+    }
 
-    text('HOME RUNS', 400, 18, 12, '#9fb3c8');
-    const met = r.homeRuns >= g.pitcher.target;
+    // Pitcher Challenge shows the level target; versus shows the score to beat.
+    const goal = g.versus ? versusScoreToBeat() : g.pitcher.target;
+    text(g.versus ? 'HOME RUNS / TO BEAT' : 'HOME RUNS', 400, 18, 12, '#9fb3c8');
+    const met = goal !== null && (g.versus ? r.homeRuns > goal : r.homeRuns >= goal);
     text(`${r.homeRuns}`, 385, 43, 30, met ? '#7dff9b' : '#ffd24a', 'right', 900);
-    text(`/ ${g.pitcher.target}`, 393, 45, 20, '#cfd8e3', 'left', 700);
+    text(goal === null ? '/ –' : `/ ${goal}`, 393, 45, 20, '#cfd8e3', 'left', 700);
 
     text('PITCHES LEFT', 540, 18, 12, '#9fb3c8');
     text(`${M.pitchesRemaining(r)}`, 540, 43, 28, '#fff', 'center', 900);
@@ -885,7 +916,7 @@
     panel(W / 2 - 220, H / 2 - 150, 440, 300);
     text('PAUSED', W / 2, H / 2 - 100, 44, '#fff', 'center', 900);
     button(W / 2 - 150, H / 2 - 40, 300, 60, 'Resume', () => { paused = false; }, { primary: true });
-    button(W / 2 - 150, H / 2 + 40, 300, 60, 'Quit to pitcher select', () => { paused = false; screen = 'select'; g = null; });
+    button(W / 2 - 150, H / 2 + 40, 300, 60, g.versus ? 'Quit match' : 'Quit to pitcher select', quitRound);
   }
 
   // Simple overhead view of the batted ball's flight.
@@ -1007,14 +1038,17 @@
     text('HOME RUN DERBY', W / 2, 150, 88, '#fff', 'center', 900);
     text('PRO 2027', W / 2, 235, 64, '#ffd24a', 'center', 900);
     if (save.champion) text('★ CHAMPION ★', W / 2, 295, 24, '#7dff9b', 'center', 800);
-    button(W / 2 - 160, 330, 320, 72, 'PLAY', () => { screen = 'select'; }, { primary: true, size: 32 });
+    button(W / 2 - 370, 320, 360, 72, 'PITCHER CHALLENGE', () => { match = null; screen = 'select'; }, { primary: true, size: 26 });
+    button(W / 2 + 10, 320, 360, 72, 'PLAYER VS PLAYER', openVersusSetup, { size: 26 });
+    text('Climb the 8-pitcher ladder', W / 2 - 190, 412, 17, '#c4d0de', 'center', 600);
+    text(`${C.versus.minPlayers}–${C.versus.maxPlayers} players · most home runs wins`, W / 2 + 190, 412, 17, '#c4d0de', 'center', 600);
     const lines = [
       'Every pitch is hittable. Only home runs count.',
       '25 pitches or 2:00 on the clock, whichever comes first.',
       'Aim the sweet spot with the mouse (or drag on touch). Click, tap, or Space to swing.',
       'Early pulls the ball, late pushes it. Under the ball pops it up, over it hits a grounder.',
     ];
-    lines.forEach((l, i) => text(l, W / 2, 460 + i * 34, 19, i === 0 ? '#fff' : '#c4d0de', 'center', 500));
+    lines.forEach((l, i) => text(l, W / 2, 485 + i * 34, 19, i === 0 ? '#fff' : '#c4d0de', 'center', 500));
     button(W - 80, 20, 60, 44, Sound.isMuted() ? '🔇' : '🔊', () => Sound.toggleMute(), { size: 20 });
   }
 
@@ -1108,8 +1142,7 @@
     }
   }
 
-  function drawChampion() {
-    drawMenuBackdrop();
+  function drawConfetti() {
     for (const c of confetti) {
       ctx.save();
       ctx.translate(c.x, c.y);
@@ -1118,6 +1151,11 @@
       ctx.fillRect(-5, -3, 10, 6);
       ctx.restore();
     }
+  }
+
+  function drawChampion() {
+    drawMenuBackdrop();
+    drawConfetti();
     const r = g.round;
     text('🏆', W / 2, 140, 90, '#fff');
     text('CHAMPION', W / 2, 250, 96, '#ffd24a', 'center', 900);
@@ -1126,6 +1164,226 @@
     text('Every pitcher is unlocked. Go chase some high scores.', W / 2, 410, 20, '#c4d0de', 'center', 500);
     button(W / 2 - 320, 470, 300, 64, 'See results', () => { screen = 'results'; }, { primary: true });
     button(W / 2 + 20, 470, 300, 64, 'Pitcher select', () => { selectIndex = g.level; screen = 'select'; });
+  }
+
+
+  // -------------------------------------------------------- player vs player
+  // Everyone bats one full round against the same pitcher; most home runs wins.
+  // Versus rounds never touch Pitcher Challenge progress.
+
+  const VS = C.versus;
+  const setupEl = document.getElementById('versus-setup');
+  const formEl = document.getElementById('versus-form');
+  const namesEl = document.getElementById('vs-names');
+  const countEl = document.getElementById('vs-count');
+  const minusEl = document.getElementById('vs-minus');
+  const plusEl = document.getElementById('vs-plus');
+  const pitcherEl = document.getElementById('vs-pitcher');
+  const pitchesEl = document.getElementById('vs-pitches');
+
+  function loadVersusPrefs() {
+    try {
+      const p = JSON.parse(localStorage.getItem(C.versusStorageKey));
+      if (p && Array.isArray(p.names)) return p;
+    } catch (e) { /* corrupt or unavailable */ }
+    return { count: VS.minPlayers, names: [], pitcherIndex: 0, pitches: C.round.maxPitches };
+  }
+  let versusPrefs = loadVersusPrefs();
+
+  C.pitchers.forEach((p, i) => {
+    const o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = `${i + 1}. ${p.name}`;
+    pitcherEl.appendChild(o);
+  });
+
+  // Pitches per turn: step, 2×step, … up to the normal round length.
+  const pitchChoices = [];
+  for (let n = VS.pitchCountStep; n < C.round.maxPitches; n += VS.pitchCountStep) pitchChoices.push(n);
+  pitchChoices.push(C.round.maxPitches);
+  pitchChoices.forEach((n) => {
+    const o = document.createElement('option');
+    o.value = String(n);
+    o.textContent = `${n} per player`;
+    pitchesEl.appendChild(o);
+  });
+
+  function nameInputs() { return Array.from(namesEl.querySelectorAll('input')); }
+
+  function renderNameInputs(count) {
+    const typed = nameInputs().map((i) => i.value);
+    namesEl.textContent = '';
+    for (let i = 0; i < count; i++) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const label = document.createElement('label');
+      label.className = 'label';
+      label.htmlFor = `vs-name-${i}`;
+      label.textContent = `Player ${i + 1}`;
+      const input = document.createElement('input');
+      input.id = `vs-name-${i}`;
+      input.maxLength = VS.nameMaxLength;
+      input.placeholder = `Player ${i + 1}`;
+      input.value = typed[i] !== undefined ? typed[i] : (versusPrefs.names[i] || '');
+      // Enter moves to the next name; on the last one it starts the match.
+      input.addEventListener('keydown', (e) => {
+        const all = nameInputs();
+        const idx = all.indexOf(input);
+        if (e.key === 'Enter' && idx < all.length - 1) {
+          e.preventDefault();
+          all[idx + 1].focus();
+        }
+      });
+      row.append(label, input);
+      namesEl.appendChild(row);
+    }
+    countEl.textContent = String(count);
+    minusEl.disabled = count <= VS.minPlayers;
+    plusEl.disabled = count >= VS.maxPlayers;
+  }
+
+  function openVersusSetup() {
+    screen = 'versusSetup';
+    g = null;
+    match = null;
+    namesEl.textContent = '';
+    renderNameInputs(clamp(versusPrefs.count || VS.minPlayers, VS.minPlayers, VS.maxPlayers));
+    pitcherEl.value = String(clamp(versusPrefs.pitcherIndex || 0, 0, C.pitchers.length - 1));
+    pitchesEl.value = String(pitchChoices.includes(versusPrefs.pitches) ? versusPrefs.pitches : C.round.maxPitches);
+    setupEl.hidden = false;
+    // Don't pop up the on-screen keyboard on phones until they tap a name.
+    if (lastPointerType === 'mouse') nameInputs()[0].focus();
+  }
+
+  function closeVersusSetup() {
+    setupEl.hidden = true;
+    if (document.activeElement) document.activeElement.blur();
+  }
+
+  minusEl.addEventListener('click', () => { Sound.click(); renderNameInputs(Math.max(VS.minPlayers, nameInputs().length - 1)); });
+  plusEl.addEventListener('click', () => {
+    Sound.click();
+    renderNameInputs(Math.min(VS.maxPlayers, nameInputs().length + 1));
+    const all = nameInputs();
+    if (lastPointerType === 'mouse') all[all.length - 1].focus();
+  });
+  document.getElementById('vs-back').addEventListener('click', () => {
+    Sound.click();
+    closeVersusSetup();
+    screen = 'title';
+  });
+  setupEl.addEventListener('pointerdown', (e) => {
+    Sound.unlock();
+    lastPointerType = e.pointerType === 'mouse' ? 'mouse' : 'touch';
+  });
+  formEl.addEventListener('submit', (e) => {
+    e.preventDefault();
+    Sound.unlock();
+    Sound.click();
+    const raw = nameInputs().map((i) => i.value.trim().slice(0, VS.nameMaxLength));
+    // Blank names get a default; duplicate names get a number so standings stay readable.
+    const used = new Set();
+    const names = raw.map((n, i) => {
+      const base = n || `Player ${i + 1}`;
+      let name = base;
+      for (let k = 2; used.has(name.toLowerCase()); k++) name = `${base} ${k}`;
+      used.add(name.toLowerCase());
+      return name;
+    });
+    const pitcherIndex = Number(pitcherEl.value);
+    const pitches = Number(pitchesEl.value);
+    versusPrefs = { count: names.length, names: raw, pitcherIndex, pitches };
+    try { localStorage.setItem(C.versusStorageKey, JSON.stringify(versusPrefs)); } catch (err) { /* ignore */ }
+    closeVersusSetup();
+    startMatch(names, pitcherIndex, pitches);
+  });
+
+  function startMatch(names, pitcherIndex, pitches) {
+    match = {
+      pitcherIndex,
+      pitches,
+      players: names.map((name) => ({ name, homeRuns: 0, longestHR: 0, played: false })),
+      turn: 0,
+    };
+    newGame(pitcherIndex);
+  }
+
+  function rematch() { startMatch(match.players.map((p) => p.name), match.pitcherIndex, match.pitches); }
+  function currentPlayer() { return match.players[match.turn]; }
+  function versusScoreToBeat() {
+    const done = match.players.filter((p) => p.played);
+    return done.length ? Math.max(...done.map((p) => p.homeRuns)) : null;
+  }
+
+  function quitRound() {
+    paused = false;
+    g = null;
+    if (match) {
+      match = null;
+      screen = 'title';
+    } else {
+      screen = 'select';
+    }
+  }
+
+  function toTitle() {
+    match = null;
+    g = null;
+    screen = 'title';
+  }
+
+  // Ranked table of players who have batted.
+  function drawStandings(players, y) {
+    const { ranked } = M.rankPlayers(players);
+    const x0 = W / 2 - 280;
+    text('#', x0 + 20, y, 14, '#9fb3c8', 'center', 700);
+    text('PLAYER', x0 + 50, y, 14, '#9fb3c8', 'left', 700);
+    text('HR', x0 + 420, y, 14, '#9fb3c8', 'center', 700);
+    text('LONGEST', x0 + 520, y, 14, '#9fb3c8', 'center', 700);
+    ranked.forEach((p, i) => {
+      const ry = y + 38 + i * 40;
+      const lead = p.rank === 1;
+      rrect(ctx, x0, ry - 17, 560, 34, 8);
+      ctx.fillStyle = lead ? 'rgba(255,210,74,0.16)' : 'rgba(255,255,255,0.05)';
+      ctx.fill();
+      text(`${p.rank}`, x0 + 20, ry, 20, lead ? '#ffd24a' : '#fff', 'center', 900);
+      fitText(p.name, x0 + 50, ry, 320, 20, '#fff', 'left', 700);
+      text(`${p.homeRuns}`, x0 + 420, ry, 22, lead ? '#ffd24a' : '#fff', 'center', 900);
+      text(p.longestHR ? `${p.longestHR} ft` : '–', x0 + 520, ry, 17, '#c4d0de', 'center', 600);
+    });
+  }
+
+  function drawTurnResults() {
+    drawMenuBackdrop();
+    const last = match.players[match.turn - 1];
+    const next = currentPlayer();
+    panel(W / 2 - 330, 40, 660, 640);
+    fitText(`${last.name} vs ${C.pitchers[match.pitcherIndex].name} · ${match.pitches} pitches`, W / 2, 80, 600, 24, '#c4d0de', 'center', 700);
+    text(`${last.homeRuns}`, W / 2, 158, 100, '#ffd24a', 'center', 900);
+    text(`HOME RUN${last.homeRuns === 1 ? '' : 'S'}`, W / 2, 222, 22, '#fff', 'center', 800);
+    drawStandings(match.players.filter((p) => p.played), 275);
+    fitText(`Pass it to ${next.name}`, W / 2, 500, 600, 26, '#fff', 'center', 800);
+    text(`Score to beat: ${versusScoreToBeat()} HR`, W / 2, 535, 18, '#ffd24a', 'center', 700);
+    button(W / 2 - 200, 570, 400, 64, `Start ${next.name}'s turn`, () => newGame(match.pitcherIndex), { primary: true });
+    button(30, H - 70, 170, 50, 'Quit match', toTitle, { size: 18 });
+  }
+
+  function drawVersusResults() {
+    drawMenuBackdrop();
+    drawConfetti();
+    const { ranked, winners } = M.rankPlayers(match.players);
+    panel(W / 2 - 360, 30, 720, 660);
+    text('🏆', W / 2, 85, 56, '#fff');
+    const title = winners.length === 1 ? `${winners[0].name} wins!` : `Tie: ${winners.map((p) => p.name).join(' & ')}`;
+    fitText(title, W / 2, 158, 660, 54, '#ffd24a', 'center', 900);
+    const tiebreak = winners.length === 1 && ranked[1] && ranked[1].homeRuns === ranked[0].homeRuns;
+    text(tiebreak ? 'Tied on home runs; won on the longest home run' : `vs ${C.pitchers[match.pitcherIndex].name} · ${match.pitches} pitches each`, W / 2, 205, 18, '#c4d0de', 'center', 600);
+    drawStandings(match.players, 255);
+    const bw = 200;
+    const bx = W / 2 - (3 * bw + 40) / 2;
+    button(bx, 590, bw, 64, 'Rematch', rematch, { primary: true });
+    button(bx + bw + 20, 590, bw, 64, 'New match', openVersusSetup);
+    button(bx + 2 * (bw + 20), 590, bw, 64, 'Main menu', toTitle);
   }
 
   // ------------------------------------------------------------------ input
@@ -1200,6 +1458,11 @@
   window.addEventListener('keydown', (e) => {
     Sound.unlock();
     const k = e.key;
+    // The versus setup form handles its own typing and buttons.
+    if (screen === 'versusSetup') {
+      if (k === 'Escape') { closeVersusSetup(); screen = 'title'; }
+      return;
+    }
     if (k === ' ' || k === 'ArrowUp' || k === 'ArrowDown') e.preventDefault();
     if (k === 'm' || k === 'M') { Sound.toggleMute(); return; }
     if (e.repeat) return;
@@ -1207,9 +1470,9 @@
       if (k === ' ') swing();
       else if (k === 'n' || k === 'N' || k === 'Enter') { if (paused) paused = false; else requestNext(); }
       else if (k === 'Escape' || k === 'p' || k === 'P') paused = !paused;
-      else if (paused && (k === 'q' || k === 'Q')) { paused = false; screen = 'select'; g = null; }
+      else if (paused && (k === 'q' || k === 'Q')) quitRound();
     } else if (screen === 'title') {
-      if (k === 'Enter' || k === ' ') screen = 'select';
+      if (k === 'Enter' || k === ' ') { match = null; screen = 'select'; }
     } else if (screen === 'select') {
       const n = C.pitchers.length;
       if (k === 'ArrowRight') selectIndex = Math.min(n - 1, selectIndex + 1);
@@ -1223,6 +1486,11 @@
       else if (k === 'Escape') screen = 'select';
     } else if (screen === 'champion') {
       if (k === 'Enter' || k === ' ' || k === 'Escape') screen = 'results';
+    } else if (screen === 'turnResults') {
+      if (k === 'Enter' || k === ' ') newGame(match.pitcherIndex);
+    } else if (screen === 'versusResults') {
+      if (k === 'Enter' || k === ' ') rematch();
+      else if (k === 'Escape') toTitle();
     }
   });
 
@@ -1232,7 +1500,7 @@
 
   // Read-only peek at game state for automated playtesting (open index.html#debug).
   if (location.hash === '#debug') {
-    window.HRD = { game: () => g, time: () => time, screen: () => screen, save: () => save, proj };
+    window.HRD = { game: () => g, time: () => time, screen: () => screen, save: () => save, match: () => match, proj };
   }
 
   // ------------------------------------------------------------------- loop
@@ -1254,6 +1522,9 @@
     else if (screen === 'play') drawPlay();
     else if (screen === 'results') drawResults();
     else if (screen === 'champion') drawChampion();
+    else if (screen === 'versusSetup') drawMenuBackdrop();
+    else if (screen === 'turnResults') drawTurnResults();
+    else if (screen === 'versusResults') drawVersusResults();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
