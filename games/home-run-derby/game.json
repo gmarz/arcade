@@ -1,0 +1,9 @@
+{
+  "title": "Home Run Derby Pro 2027",
+  "description": "Face an 8-pitcher ladder or go head to head with friends. Only home runs count.",
+  "entry": "index.html",
+  "thumbnail": "thumbnail.png",
+  "orientation": "landscape",
+  "players": "1–4",
+  "tags": ["sports", "baseball"]
+}

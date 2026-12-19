@@ -1,107 +1,97 @@
-# Home Run Derby Pro 2027
+# Arcade
 
-A browser home run derby. You're always the batter. You get 25 pitches or 2:00
-on the clock, whichever runs out first, and only home runs count.
+A local web server and portal for playing our browser games on any device on
+your network: this computer, an iPad, phones. Games live in `games/`, one
+folder each; the portal lists whatever it finds there.
 
-## Modes
+Current games:
 
-- **Pitcher Challenge**: clear each pitcher's home run target to unlock the
-  next one, and beat Tarik Skubal to become champion. Progress and best scores
-  are saved.
-- **Player vs Player**: 2–4 players (`versus.maxPlayers`) enter their names and
-  pick a pitcher (any of the 8, unlocked or not) and how many pitches each
-  player gets (5 to 25 in steps of 5, `versus.pitchCountStep`). Each player bats
-  one round in turn, passing the device between rounds. Most home runs wins; a tie
-  goes to the longest home run, and if that's tied too the players share the
-  win. Versus rounds don't affect Pitcher Challenge progress. Names and the
-  last pitcher are remembered for next time.
+- **Home Run Derby Pro 2027** (`games/home-run-derby/`)
 
-## Run it
-
-Double-click `index.html`. There's no build step, server, or dependencies.
-It works in any modern browser, and on a phone held in landscape.
-
-| Action | Mouse / keyboard | Touch |
-|---|---|---|
-| Aim the sweet spot | Move the mouse | Drag anywhere (relative, so your finger never covers the ball) |
-| Swing | Click or Space | SWING button, or a quick tap |
-| Next pitch now | N or Enter | NEXT button |
-| Pause / quit | P or Esc (Q quits while paused) | ❚❚ button |
-| Mute | M | 🔊 button |
-
-## Files
-
-- `js/config.js`: **every tunable number** (the only file you need for balancing)
-- `js/model.js`: pure game logic: pitch generation, the hitting model, round rules, save progression
-- `js/game.js`: rendering, input, and screens
-- `js/audio.js`: synthesized Web Audio sound effects
-- `tests/verify.js`: checks for the model and round rules
-
-## Verify
+## Play
 
 ```
-node tests/verify.js
+npm start
 ```
 
-This checks that a perfect swing is a home run against every pitcher (2,000
-pitches each), that swings 90+ ms early or late never are, that early pulls,
-late goes the other way, under is a pop-up, and over is a grounder, that a round
-ends at 25 pitches or at 2:00 (a ball already in flight at 0:00 still counts),
-that unlocking works, and that Player vs Player standings and tiebreaks rank
-correctly.
+That prints the addresses to use:
 
-## How hitting works
+```
+  On this computer:   http://localhost:8080/
+  On iPad / phone:    http://192.168.x.x:8080/
+```
 
-Everything is deterministic: the same swing on the same pitch always gives the
-same result.
+On the iPad, open the second address in Safari (same Wi-Fi as this computer).
+The portal also shows that address when you open it on this computer.
 
-- **Timing** (swing time minus when the ball crosses the plate) sets the spray
-  angle. Early pulls to left field and late goes to right field. Beyond
-  `foulWindowSec` the ball is foul, and beyond `contactWindowSec` it's a whiff.
-- **Vertical offset** between the sweet spot and the ball sets the launch angle.
-  With the bat under the ball you get a pop-up, and on top of it a grounder.
-- **Closeness** in timing, height, and side-to-side sets the exit velocity.
-- **Carry** = exit velocity² / `carryDivisor` × a launch-angle factor. A fair
-  ball is a home run if its carry reaches the fence at that spray angle (330 ft
-  down the lines, 400 ft to center).
+- **Make it feel like an app:** in Safari tap Share → Add to Home Screen. The
+  Arcade then opens full screen with its own icon.
+- **No sound on the iPad?** Check the ringer/silent switch (or Control Center's
+  silent mode): iPad Safari mutes web audio while silenced. Tap the screen once
+  after the game loads; browsers only allow sound after a tap.
+- **macOS asks to allow incoming connections for node:** allow it, or the iPad
+  can't connect.
+- Other options: `npm start -- --port 9000` for a different port,
+  `npm start -- --host 127.0.0.1` to keep it to this computer only.
 
-## Tuning (all in `js/config.js`)
+Needs Node 18 or newer. There are no dependencies to install.
 
-**Too hard? Change these first:**
+## Layout
 
-0. `assist.previewLocation` (default on) flashes where the pitch will cross
-   during the windup and hides it on release. Add `previewLocation: false` to
-   a pitcher to turn it off for that level only, e.g. for the bosses.
-1. `pitch.timeScale` (default 2.0) slows every pitch. Raising it to 2.3 gives
-   noticeably more reaction time everywhere.
-2. `hit.contactRadiusZFt` and `hit.launchRangeDeg`. A bigger radius or a
-   smaller range gives a more forgiving vertical window (the hardest part with
-   a mouse).
-3. `hit.timingPenalty` (lower) and `hit.foulWindowSec` (higher) widen the
-   timing window for home runs.
-4. Per pitcher: raise `tempo`, lower `movement` and `spread`, or set
-   `revealPitch: true`.
-5. `pitchers[i].target` lowers the home run requirement.
+```
+server/server.js   the web server (Node standard library only)
+portal/            the landing page that lists the games
+games/<id>/        one folder per game, served at /games/<id>/
+tests/             server tests, plus a runner for every game's tests
+```
 
-**Too easy?** Do the reverse. The per-pitcher knobs (`tempo`, `movement`,
-`spread`, arsenal `weight`s) are the cleanest way to change one level without
-affecting the others.
+The server only serves `portal/` and `games/`, never the rest of the repo, and
+only answers GET and HEAD. Files are sent with `no-cache`, so after you edit a
+game, reloading on the iPad picks up the change.
 
-Other useful knobs:
+## Adding a game
 
-- `hit.latencyCompSec`: if most of your swings read "late" even when they
-  feel on time, raise it a little (your display or input adds lag).
-- `pacing.*`: windup length, delay between pitches, and how long the flight
-  cutaway lasts. These affect how many pitches fit in 2:00.
-- `park.lineFt` / `park.centerFt`: fence distances.
-- `music.*`: background music on/off, volume, tempo, and how much it dips
-  while the crowd cheers. The music is an original 80s arena-rock loop
-  synthesized in `js/audio.js`.
-- `pitchTypes.*`: break (in inches) and how late each pitch moves.
+1. Make a folder in `games/` with a lowercase, URL-safe name, e.g.
+   `games/space-blaster/`. The name becomes its URL: `/games/space-blaster/`.
+2. Put the game's `index.html` and files in it. Use **relative paths** for
+   everything (`js/game.js`, not `/js/game.js`) so the game works both inside
+   the Arcade and when opened on its own.
+3. Add a `game.json`:
 
-After changing hitting or park numbers, run `node tests/verify.js` to make sure
-a perfect swing is still a home run.
+   ```json
+   {
+     "title": "Space Blaster",
+     "description": "One line for the portal card.",
+     "entry": "index.html",
+     "thumbnail": "thumbnail.png",
+     "orientation": "landscape",
+     "players": "1-2",
+     "tags": ["arcade"]
+   }
+   ```
 
-Progress is saved in localStorage. Use **Reset progress** on the pitcher select
-screen to clear it. Opening `index.html#debug` exposes a read-only `window.HRD`
-for automated playtesting.
+   Only `title` is required. `entry` defaults to `index.html`; `thumbnail` is a
+   16:9 image in the game folder; `orientation` is `landscape`, `portrait`, or
+   `any`.
+4. Reload the portal. No server restart needed. A folder with a missing or
+   broken `game.json` is skipped, with a warning in the server's output.
+
+Conventions that keep games from stepping on each other:
+
+- **Prefix `localStorage` keys** with the game's name. Every game served by the
+  Arcade shares one origin, so `best` in one game would overwrite `best` in
+  another. (Home Run Derby uses `hrdp2027.*`.)
+- **Link back to the portal** with `location.href = '/'`, shown only when
+  `location.protocol !== 'file:'`, so the button doesn't appear when the game
+  is opened as a file.
+- **Tests:** any `games/<id>/tests/*.js` file runs with `npm test`; it should
+  exit non-zero on failure.
+
+## Test
+
+```
+npm test
+```
+
+Runs the server tests (game discovery, routing, and that nothing outside
+`portal/` and `games/` can be fetched) and every game's tests.

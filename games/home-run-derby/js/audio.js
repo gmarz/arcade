@@ -7,6 +7,7 @@
   let master = null;
   let noise = null;
   let muted = false;
+  let primed = false;
   try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) { /* storage unavailable */ }
 
   // Browsers only allow audio after a user gesture, so this is called from input handlers.
@@ -24,7 +25,21 @@
       setTimeout(() => { if (!crowdBuf) crowdBuf = buildCrowdBuffer(ctx); }, 0);
     }
     if (ctx.state === 'suspended') ctx.resume();
+    // iOS Safari only truly unlocks audio once a sound starts inside the gesture.
+    if (!primed) {
+      primed = true;
+      const blip = ctx.createBufferSource();
+      blip.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      blip.connect(ctx.destination);
+      blip.start(0);
+    }
     return ctx;
+  }
+
+  // iPad/iPhone count a tap's release (not its touch-down) as the gesture that
+  // allows audio, so unlock on those too.
+  for (const type of ['touchend', 'pointerup', 'click', 'keydown']) {
+    document.addEventListener(type, unlock, { passive: true });
   }
 
   function ready() { return ctx && !muted; }

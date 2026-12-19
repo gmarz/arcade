@@ -1,0 +1,13 @@
+{
+  "name": "Arcade",
+  "short_name": "Arcade",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "background_color": "#070d18",
+  "theme_color": "#070d18",
+  "icons": [
+    { "src": "/portal/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/portal/icon-180.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

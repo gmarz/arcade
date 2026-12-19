@@ -1050,6 +1050,8 @@
     ];
     lines.forEach((l, i) => text(l, W / 2, 485 + i * 34, 19, i === 0 ? '#fff' : '#c4d0de', 'center', 500));
     button(W - 80, 20, 60, 44, Sound.isMuted() ? '🔇' : '🔊', () => Sound.toggleMute(), { size: 20 });
+    // When served by the arcade, link back to the game list (not when opened as a file).
+    if (location.protocol !== 'file:') button(20, 20, 180, 44, '← All games', () => { location.href = '/'; }, { size: 18, fill: 'rgba(10,20,34,0.92)' });
   }
 
   function arsenalText(p) {

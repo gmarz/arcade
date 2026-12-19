@@ -1,0 +1,13 @@
+{
+  "name": "arcade",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A local web server and portal for playing our browser games on any device on the network.",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node tests/run-all.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

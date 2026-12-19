@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <rect width="180" height="180" rx="40" fill="#0d1b30"/>
+  <!-- Bat, lower right, clear of the ball -->
+  <path d="M58 152 L150 60 a9 9 0 0 1 13 13 L71 165 a9 9 0 0 1 -13 -13 Z" fill="#c8935a"/>
+  <path d="M58 152 L72 138 a9 9 0 0 1 13 13 L71 165 a9 9 0 0 1 -13 -13 Z" fill="#1d2a44"/>
+  <!-- Ball, upper left -->
+  <circle cx="66" cy="66" r="40" fill="#f4f4ee"/>
+  <path d="M38 40 C52 54 52 78 38 92" fill="none" stroke="#c0392b" stroke-width="5" stroke-linecap="round" stroke-dasharray="1.5 7"/>
+  <path d="M94 40 C80 54 80 78 94 92" fill="none" stroke="#c0392b" stroke-width="5" stroke-linecap="round" stroke-dasharray="1.5 7"/>
+</svg>
