@@ -1,4 +1,4 @@
-// Lists the games the server found in games/ and links to each one.
+// Lists the games in games/ and links to each one.
 (function () {
   'use strict';
 
@@ -41,14 +41,22 @@
     return li;
   }
 
+  // The home server lists games/ live. A static host like GitHub Pages has no
+  // server, so fall back to the saved copy in portal/games.json.
+  async function fetchGames() {
+    for (const url of ['api/games', 'portal/games.json']) {
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (res.ok) return (await res.json()).games;
+      } catch (e) { /* try the next one */ }
+    }
+    return null;
+  }
+
   async function load() {
-    let games;
-    try {
-      const res = await fetch('/api/games', { cache: 'no-store' });
-      if (!res.ok) throw new Error(res.status);
-      games = (await res.json()).games;
-    } catch (e) {
-      statusEl.innerHTML = 'Couldn’t reach the game server. Start it with <code>npm start</code> and open the address it prints.';
+    const games = await fetchGames();
+    if (!games) {
+      statusEl.innerHTML = 'Couldn’t load the games. Start the server with <code>npm start</code> and open the address it prints.';
       return;
     }
     if (!games.length) {
@@ -65,7 +73,7 @@
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     if (!local) return;
     try {
-      const info = await (await fetch('/api/info', { cache: 'no-store' })).json();
+      const info = await (await fetch('api/info', { cache: 'no-store' })).json();
       if (!info.urls.length) return;
       shareEl.replaceChildren(
         document.createTextNode('Play on an iPad or phone on the same Wi-Fi: '),

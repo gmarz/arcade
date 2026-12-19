@@ -5,6 +5,7 @@
   "description": "A local web server and portal for playing our browser games on any device on the network.",
   "scripts": {
     "start": "node server/server.js",
+    "games-list": "node server/games-list.js",
     "test": "node tests/run-all.js"
   },
   "engines": {

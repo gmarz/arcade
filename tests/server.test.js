@@ -7,6 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createServer, listGames } = require('../server/server.js');
+const { FILE: GAMES_JSON, staticGamesJson } = require('../server/games-list.js');
 
 let passed = 0;
 let failed = 0;
@@ -56,12 +57,14 @@ function listen(server) {
   const real = listGames();
   const derby = real.find((g) => g.id === 'home-run-derby');
   check('the real games/ folder includes Home Run Derby', !!derby && derby.url === '/games/home-run-derby/');
+  const saved = fs.existsSync(GAMES_JSON) ? fs.readFileSync(GAMES_JSON, 'utf8') : '';
+  check('portal/games.json matches games/ (run npm run games-list)', saved === staticGamesJson());
 
   console.log('\nRouting');
   const server = createServer();
   const port = await listen(server);
   const portal = await get(port, '/');
-  check('/ serves the portal', portal.status === 200 && portal.body.includes('/portal/portal.js') && portal.headers['content-type'].startsWith('text/html'));
+  check('/ serves the portal', portal.status === 200 && portal.body.includes('"portal/portal.js"') && portal.headers['content-type'].startsWith('text/html'));
   const api = await get(port, '/api/games');
   check('/api/games returns JSON', api.status === 200 && JSON.parse(api.body).games.some((g) => g.id === 'home-run-derby'));
   const info = await get(port, '/api/info');

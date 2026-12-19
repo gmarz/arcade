@@ -27,6 +27,10 @@ add a game.
      and portal changes take effect on the iPads' next load. If the release
      touched `server/server.js`, tell the user the live server needs a restart;
      don't restart it yourself.
+- GitHub Pages publishes the `live` branch, so a release also updates the
+  files for the public site. **Never `git push`, during a release or
+  otherwise.** The user pushes to GitHub by hand, which is when the public
+  site changes.
 - Don't release unless the user asks for it. If it's unclear whether they want
   a release or just a commit or a test, ask.
 - Roll back a release: `git -C ~/code/arcade-live reset --hard HEAD@{1}`.

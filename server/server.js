@@ -4,7 +4,7 @@
 //   node server/server.js [--port 8080] [--host 0.0.0.0]
 //
 // Routes:
-//   /                   the portal (portal/index.html)
+//   /                   the portal (index.html)
 //   /portal/...         portal assets
 //   /games/<id>/...     a game's files
 //   /api/games          JSON list of games, read from games/*/game.json
@@ -160,7 +160,7 @@ function createServer({ name = 'Arcade', gamesDir = GAMES_DIR, shareUrls = true 
       const port = req.socket.localPort;
       return send(res, 200, JSON.stringify({ name, urls: shareUrls ? lanUrls(port) : [] }), MIME['.json']);
     }
-    if (pathname === '/' || pathname === '/index.html') return serveFile(req, res, path.join(PORTAL_DIR, 'index.html'));
+    if (pathname === '/' || pathname === '/index.html') return serveFile(req, res, path.join(ROOT, 'index.html'));
     // Browsers ask for this on every page, games included.
     if (pathname === '/favicon.ico') return serveFile(req, res, path.join(PORTAL_DIR, 'icon-180.png'));
     if (pathname.startsWith('/portal/')) {

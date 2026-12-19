@@ -56,14 +56,15 @@ Players use a separate copy so edits never reach them half-finished:
 ## Layout
 
 ```
+index.html         the portal: the landing page that lists the games
 server/server.js   the web server (Node standard library only)
-portal/            the landing page that lists the games
+portal/            the portal's styles, script, icons, and games.json
 games/<id>/        one folder per game, served at /games/<id>/
 tests/             server tests, plus a runner for every game's tests
 .githooks/         stamps the version on every commit
 ```
 
-The server only serves `portal/` and `games/`, never the rest of the repo, and
+The server only serves `index.html`, `portal/`, and `games/`, never the rest of the repo, and
 only answers GET and HEAD. Files are sent with `no-cache`, so after you edit a
 game, reloading on the iPad picks up the change.
 
@@ -104,13 +105,17 @@ git config core.hooksPath .githooks
    `any`.
 4. Reload the portal. No server restart needed. A folder with a missing or
    broken `game.json` is skipped, with a warning in the server's output.
+5. Run `npm run games-list` to update `portal/games.json`, the list the portal
+   uses on a static host like GitHub Pages, where there's no server to ask.
+   `npm test` fails until you do.
 
 Conventions that keep games from stepping on each other:
 
 - **Prefix `localStorage` keys** with the game's name. Every game served by the
   Arcade shares one origin, so `best` in one game would overwrite `best` in
   another. (Home Run Derby uses `hrdp2027.*`.)
-- **Link back to the portal** with `location.href = '/'`, shown only when
+- **Link back to the portal** with `location.href = '../../'` (a relative path,
+  so it also works when the arcade lives under a subfolder), shown only when
   `location.protocol !== 'file:'`, so the button doesn't appear when the game
   is opened as a file.
 - **Tests:** any `games/<id>/tests/*.js` file runs with `npm test`; it should
@@ -122,5 +127,6 @@ Conventions that keep games from stepping on each other:
 npm test
 ```
 
-Runs the server tests (game discovery, routing, and that nothing outside
-`portal/` and `games/` can be fetched) and every game's tests.
+Runs the server tests (game discovery, routing, that `portal/games.json` is up
+to date, and that nothing outside `index.html`, `portal/`, and `games/` can be
+fetched) and every game's tests.
