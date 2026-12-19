@@ -258,13 +258,20 @@
   // ------------------------------------------------------------- pitcher figure
 
   // A generic stick-and-block figure. w: 0..1 through the windup, 1+ is follow-through.
+  // Drawn as a right-hander (a lefty is mirrored). Points are [x, z, f]: x across
+  // the body (+ = his glove side), z up, f forward out of his chest. The body
+  // turns from the stretch, chest to third base (screen left), to face home.
   function drawPitcher(w, throws) {
     const base = proj(0, 0.8, V.moundDistanceFt);
     const s = base.s;
     ctx.save();
     ctx.translate(base.x, base.y);
     if (throws === 'L') ctx.scale(-1, 1);
-    const pt = (x, z) => [x * s, -z * s];
+    const t = clamp((w - V.pitcherTurnStart) / (V.pitcherTurnEnd - V.pitcherTurnStart), 0, 1);
+    const turn = (1 - t * t * (3 - 2 * t)) * Math.PI / 2; // 90° sideways .. 0° facing home
+    const cosT = Math.cos(turn);
+    const sinT = Math.sin(turn);
+    const pt = (x, z, f = 0) => [(x * cosT - f * sinT) * s, -z * s];
     const limb = (a, b, width, color) => {
       ctx.strokeStyle = color;
       ctx.lineWidth = width * s;
@@ -283,45 +290,57 @@
 
     const hip = [lean * 0.3, 3.1 - lean * 0.4];
     const shoulderC = [lean * 0.6, 5.1 - lean * 0.6];
-    // Legs: the glove-side leg (screen right for a righty) lifts, then strides.
+    const shR = [shoulderC[0] - 0.55, shoulderC[1]];
+    const shL = [shoulderC[0] + 0.55, shoulderC[1]];
+    // Throwing arm angle around the shoulder (degrees, 0 = screen right, 90 = up):
+    // hands set at the chest, swing down and back, cock up, fire, follow through.
+    // The set hands sit out in front of the chest (f) until they break.
+    let theta;
+    let gloveH;
+    let handF;
+    if (w < 0.45) {
+      theta = -53;
+      gloveH = [0.15, 4.0 + lift * 0.4, 0.6];
+      handF = 0.6;
+    } else if (w < 1) {
+      const k = (w - 0.45) / 0.55;
+      theta = lerp(-53, -260, Math.pow(k, 1.6));
+      gloveH = [shL[0] + 0.6 * k, shL[1] + 0.3 * k, 0.6 * (1 - k)];
+      handF = 0.6 * (1 - k);
+    } else {
+      theta = lerp(-260, -400, Math.min(1, follow * 3));
+      gloveH = [shL[0] + 0.2, shL[1] - 0.6];
+      handF = 0;
+    }
+    const tr = theta * Math.PI / 180;
+    const handR = [shR[0] + Math.cos(tr) * 1.6, shR[1] + Math.sin(tr) * 1.6, handF];
+    // While he's sideways the throwing arm is on the far side: draw it behind the body.
+    const throwingArm = () => limb(shR, handR, 0.3, JERSEY);
+    if (turn > Math.PI / 4) throwingArm();
+
+    // Legs: the glove-side leg (screen right for a righty) lifts, knee up in front, then strides.
     limb(hip, [-0.6, 0], 0.42, PANTS);
-    const stride = w >= 1 ? [0.9, 0] : [0.45 + lift * 0.2, lift * 2.0];
-    const knee = w >= 1 ? [0.8, 1.4] : [0.55 + lift * 0.5, 1.5 + lift * 1.3];
+    const stride = w >= 1 ? [0.9, 0] : [0.45 + lift * 0.2, lift * 2.0, lift * 0.3];
+    const knee = w >= 1 ? [0.8, 1.4] : [0.55 + lift * 0.5, 1.5 + lift * 1.3, lift * 0.9];
     limb(hip, knee, 0.42, PANTS);
     limb(knee, stride, 0.38, PANTS);
-    // Torso
-    limb(hip, shoulderC, 1.0, JERSEY);
-    limb([hip[0], hip[1] + 0.2], [shoulderC[0], shoulderC[1] - 0.2], 0.12, TRIM);
-    // Head and cap
+    // Torso, a little narrower side-on
+    const torsoW = lerp(1.0, 0.8, sinT);
+    limb(hip, shoulderC, torsoW, JERSEY);
+    limb([hip[0], hip[1] + 0.2, 0.42 * sinT], [shoulderC[0], shoulderC[1] - 0.2, 0.42 * sinT], 0.12, TRIM);
+    // Head and cap, with the brim showing which way he faces
+    const head = [shoulderC[0], shoulderC[1] + 0.6];
     ctx.fillStyle = '#c99a78';
     ctx.beginPath();
-    ctx.arc(...pt(shoulderC[0], shoulderC[1] + 0.6), 0.38 * s, 0, Math.PI * 2);
+    ctx.arc(...pt(...head), 0.38 * s, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = TRIM;
     ctx.beginPath();
     ctx.arc(...pt(shoulderC[0], shoulderC[1] + 0.68), 0.4 * s, Math.PI, 0);
     ctx.fill();
-    // Arms: hands together at the chest, then the throwing arm (screen left) cocks and fires.
-    const shR = [shoulderC[0] - 0.55, shoulderC[1]];
-    const shL = [shoulderC[0] + 0.55, shoulderC[1]];
-    // Throwing arm angle around the shoulder (degrees, 0 = screen right, 90 = up):
-    // hands at the chest, swing down and back, cock up, fire, follow through.
-    let theta;
-    let gloveH;
-    if (w < 0.45) {
-      theta = -53;
-      gloveH = [0.15, 4.0 + lift * 0.4];
-    } else if (w < 1) {
-      const k = (w - 0.45) / 0.55;
-      theta = lerp(-53, -260, Math.pow(k, 1.6));
-      gloveH = [shL[0] + 0.6 * k, shL[1] + 0.3 * k];
-    } else {
-      theta = lerp(-260, -400, Math.min(1, follow * 3));
-      gloveH = [shL[0] + 0.2, shL[1] - 0.6];
-    }
-    const tr = theta * Math.PI / 180;
-    const handR = [shR[0] + Math.cos(tr) * 1.6, shR[1] + Math.sin(tr) * 1.6];
-    limb(shR, handR, 0.3, JERSEY);
+    if (sinT > 0.05) limb([head[0], head[1] + 0.14], [head[0], head[1] + 0.1, 0.7], 0.14, TRIM);
+
+    if (turn <= Math.PI / 4) throwingArm();
     limb(shL, gloveH, 0.3, JERSEY);
     ctx.fillStyle = '#5b3a1e';
     ctx.beginPath();

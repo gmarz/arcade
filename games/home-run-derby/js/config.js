@@ -259,6 +259,11 @@ const CONFIG = {
     horizonY: 250,
     moundDistanceFt: 60.5,
     ballRadiusFt: 0.15,      // drawn slightly larger than real (0.12) for visibility
+    // The pitcher waits in the stretch, sideways (righties face third base,
+    // lefties first), then turns to face home during the windup. Fractions of
+    // pacing.windupSec; looks only, the release time doesn't change.
+    pitcherTurnStart: 0.35,
+    pitcherTurnEnd: 0.85,
     fieldViewPxPerFt: 1.3,
   },
 
