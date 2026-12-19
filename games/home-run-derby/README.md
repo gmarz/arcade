@@ -125,6 +125,8 @@ affecting the others.
 
 Other useful knobs:
 
+- `looks`: each pitcher's cartoon look (skin, hair, beard or mustache, cap
+  and trim colors, build), shown on the pitcher cards and on the mound.
 - `bats`: each bat's `cost`, `barrel`, `forgiveness`, `powerMph`, and colors
   (`look`). `points.*`: how much a home run is worth. To see what a bat does,
   pass it to `expectedHomeRuns` in `tests/difficulty.js`.

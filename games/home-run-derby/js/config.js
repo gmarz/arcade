@@ -286,6 +286,38 @@ const CONFIG = {
     ] },
   ],
 
+  // Cartoon looks, keyed by pitcher id: a loose caricature of each pitcher,
+  // in his team's colors (no logos). Pitchers missing here get `default`.
+  //   skin, hair      colors
+  //   hairStyle       short | long (out the back of the cap) | mullet | curly
+  //   facial          none | stubble | beard | mustache
+  //   cap, trim       cap color and jersey trim color
+  //   build           torso width (1 = average)   height: figure size (1 = average)
+  //   face: 'round', nose: 'big'   optional
+  looks: {
+    default:   { skin: '#e8b98f', hair: '#3b2a1e', hairStyle: 'short', facial: 'none', cap: '#2b3a55', trim: '#2b3a55', build: 1, height: 1 },
+    // Current MLB
+    webb:      { skin: '#f1c7a5', hair: '#4a2f1c', hairStyle: 'short', facial: 'beard', cap: '#1b1b1b', trim: '#fd5a1e', build: 1.05, height: 1.02 },          // Giants
+    sale:      { skin: '#f3cfb0', hair: '#3b2a1e', hairStyle: 'short', facial: 'stubble', cap: '#13274f', trim: '#ce1141', build: 0.82, height: 1.04 },       // Braves
+    yamamoto:  { skin: '#eac39d', hair: '#141414', hairStyle: 'short', facial: 'none', cap: '#005a9c', trim: '#005a9c', build: 0.9, height: 0.97 },          // Dodgers
+    crochet:   { skin: '#f1c7a5', hair: '#6b4a2e', hairStyle: 'long', facial: 'beard', cap: '#0c2340', trim: '#bd3039', build: 1.15, height: 1.05 },          // Red Sox
+    wheeler:   { skin: '#efc4a0', hair: '#3d2817', hairStyle: 'short', facial: 'beard', cap: '#e81828', trim: '#e81828', build: 1.0, height: 1.02 },          // Phillies
+    skenes:    { skin: '#f3cfb0', hair: '#5a3c22', hairStyle: 'short', facial: 'mustache', cap: '#111111', trim: '#fdb827', build: 1.15, height: 1.06 },      // Pirates
+    ohtani:    { skin: '#ebc49f', hair: '#141414', hairStyle: 'short', facial: 'none', cap: '#005a9c', trim: '#005a9c', build: 1.05, height: 1.04 },          // Dodgers
+    skubal:    { skin: '#f1c7a5', hair: '#7a5534', hairStyle: 'long', facial: 'beard', cap: '#0c2340', trim: '#fa4616', build: 1.0, height: 1.03 },           // Tigers
+    // Hall of Fame
+    koufax:    { skin: '#efc5a1', hair: '#1f1712', hairStyle: 'short', facial: 'none', cap: '#005a9c', trim: '#005a9c', build: 1.0, height: 1.01 },          // Dodgers
+    grove:     { skin: '#f3cfb0', hair: '#4a3a2a', hairStyle: 'short', facial: 'none', cap: '#1d2d5c', trim: '#1d2d5c', build: 0.92, height: 1.03 },         // Philadelphia A's
+    mathewson: { skin: '#f3d0b2', hair: '#8a6a45', hairStyle: 'short', facial: 'none', cap: '#222222', trim: '#222222', build: 1.0, height: 1.02 },          // New York Giants
+    young:     { skin: '#f0c8a6', hair: '#5a4632', hairStyle: 'short', facial: 'none', cap: '#0c2340', trim: '#bd3039', build: 1.2, height: 1.02 },          // Boston
+    rjohnson:  { skin: '#f1c7a5', hair: '#3a2a1c', hairStyle: 'mullet', facial: 'mustache', cap: '#0c2c56', trim: '#005c5c', build: 0.95, height: 1.1 }, // Mariners
+    maddux:    { skin: '#f1c7a5', hair: '#4a3220', hairStyle: 'short', facial: 'none', cap: '#13274f', trim: '#ce1141', build: 0.95, height: 0.98 },         // Braves
+    martinez:  { skin: '#8d5a3b', hair: '#141414', hairStyle: 'curly', facial: 'none', cap: '#0c2340', trim: '#bd3039', build: 0.85, height: 0.97 },         // Red Sox
+    wjohnson:  { skin: '#f3cfb0', hair: '#6b5236', hairStyle: 'short', facial: 'none', cap: '#14225a', trim: '#c8102e', build: 1.0, height: 1.03 },          // Washington Senators
+    // Bonus round
+    ruth:      { skin: '#f0c4a0', hair: '#1f1712', hairStyle: 'short', facial: 'none', cap: '#0c2340', trim: '#bd3039', build: 1.3, height: 1.02, face: 'round', nose: 'big' }, // Red Sox
+  },
+
   // Batter-view camera. Change these only if you want a different look.
   view: {
     width: 1280,

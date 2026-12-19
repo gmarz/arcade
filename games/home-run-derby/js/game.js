@@ -258,18 +258,175 @@
     ground(plate, '#f7f7f2');
   })();
 
+  // ------------------------------------------------------------- pitcher looks
+
+  function lookFor(p) { return { ...C.looks.default, ...(C.looks[p.id] || {}) }; }
+
+  // Shades a #rrggbb color: k < 0 darker, k > 0 lighter.
+  function shade(hex, k) {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = (v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k);
+    return `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
+  }
+
+  // A cartoon head in a ball cap, centered at (cx, cy) with head radius r.
+  // side: 0 faces you, 1 is a full profile facing screen left (mirror the
+  // canvas for screen right).
+  function drawFace(cx, cy, r, look, side = 0) {
+    const rx = r * (look.face === 'round' ? 1.08 : 0.9);
+    const ry = r;
+    const off = -side * r * 0.42; // features slide toward the way he faces
+    const ell = (x, y, w, h, color, rot = 0) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(x, y, Math.max(0.1, w), Math.max(0.1, h), rot, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    ctx.save();
+    // Hair out the back of the cap: down the sides of the face (front) or behind (profile)
+    if (look.hairStyle === 'long' || look.hairStyle === 'mullet') {
+      const len = look.hairStyle === 'mullet' ? 1.25 : 0.8;
+      const wide = look.hairStyle === 'mullet' ? 0.34 : 0.4;
+      ctx.fillStyle = look.hair;
+      if (side < 0.6) {
+        for (const sx of [-1, 1]) {
+          rrect(ctx, cx + sx * rx * 0.82 - (sx < 0 ? rx * wide : 0) + off * 0.3, cy - r * 0.35, rx * wide, r * (0.35 + len), r * 0.16);
+          ctx.fill();
+        }
+      } else {
+        rrect(ctx, cx + r * 0.05, cy - r * 0.35, rx * 0.95, r * (0.35 + len), r * 0.25);
+        ctx.fill();
+      }
+    } else if (look.hairStyle === 'curly') {
+      for (let i = 0; i < 4; i++) {
+        for (const sx of side < 0.6 ? [-1, 1] : [1]) {
+          ell(cx + sx * rx * (0.9 + 0.06 * (i % 2)) + (side < 0.6 ? off * 0.3 : r * 0.1), cy - r * 0.32 + i * r * 0.16, r * 0.17, r * 0.17, look.hair);
+        }
+      }
+    }
+    // Ears
+    if (side < 0.6) {
+      ell(cx - rx * 0.98 + off * 0.3, cy + r * 0.08, r * 0.2, r * 0.26, shade(look.skin, -0.08));
+      ell(cx + rx * 0.98 + off * 0.3, cy + r * 0.08, r * 0.2, r * 0.26, shade(look.skin, -0.08));
+    } else {
+      ell(cx + r * 0.28, cy + r * 0.08, r * 0.2, r * 0.26, shade(look.skin, -0.08));
+    }
+    // Head
+    ell(cx, cy, rx, ry, look.skin);
+    ctx.strokeStyle = shade(look.skin, -0.3);
+    ctx.lineWidth = Math.max(0.6, r * 0.05);
+    ctx.stroke();
+    // Rosy cheeks
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    for (const ex of side < 0.6 ? [-0.52, 0.52] : [-0.35]) ell(cx + ex * rx + off, cy + r * 0.24, r * 0.14, r * 0.1, '#ff6f61');
+    ctx.restore();
+    // Sideburns
+    if (look.hairStyle === 'short' || look.hairStyle === 'mullet') {
+      ctx.fillStyle = look.hair;
+      if (side < 0.6) {
+        ctx.fillRect(cx - rx * 0.95, cy - r * 0.32, rx * 0.17, r * 0.4);
+        ctx.fillRect(cx + rx * 0.78, cy - r * 0.32, rx * 0.17, r * 0.4);
+      } else {
+        ctx.fillRect(cx + r * 0.12, cy - r * 0.3, r * 0.2, r * 0.4);
+      }
+    }
+    // Beard / stubble
+    if (look.facial === 'beard' || look.facial === 'stubble') {
+      ctx.save();
+      ctx.globalAlpha = look.facial === 'stubble' ? 0.32 : 1;
+      ctx.fillStyle = look.hair;
+      ctx.beginPath();
+      ctx.ellipse(cx + off * 0.4, cy + r * 0.12, rx * (1 - side * 0.25), ry * 0.92, 0, 0.05 * Math.PI, 0.95 * Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    // Eyes and eyebrows (the far eye hides in profile)
+    const eyes = side < 0.6 ? [-0.36, 0.36] : [-0.3];
+    for (const ex of eyes) {
+      const x = cx + ex * rx + off;
+      ell(x, cy + r * 0.0, r * 0.17, r * 0.2, '#ffffff');
+      ell(x - side * r * 0.06, cy + r * 0.02, r * 0.09, r * 0.11, '#1a1a1a');
+      ctx.strokeStyle = shade(look.hair, -0.1);
+      ctx.lineWidth = Math.max(0.6, r * 0.09);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.17, cy - r * 0.18);
+      ctx.lineTo(x + r * 0.17, cy - r * 0.21);
+      ctx.stroke();
+    }
+    // Nose
+    const big = look.nose === 'big';
+    ell(cx + off * 1.25, cy + r * 0.22, r * (big ? 0.2 : 0.12), r * (big ? 0.16 : 0.12), shade(look.skin, -0.18));
+    // Mouth, then a mustache over it
+    ctx.strokeStyle = look.facial === 'beard' ? shade(look.skin, -0.2) : '#8a3b2e';
+    ctx.lineWidth = Math.max(0.6, r * 0.08);
+    ctx.beginPath();
+    ctx.arc(cx + off * 0.9, cy + r * 0.42, r * 0.22 * (1 - side * 0.4), 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+    if (look.facial === 'mustache') {
+      ctx.fillStyle = look.hair;
+      ctx.beginPath();
+      ctx.ellipse(cx + off * 1.0, cy + r * 0.4, r * 0.3 * (1 - side * 0.3), r * 0.1, 0, Math.PI, 0);
+      ctx.ellipse(cx + off * 1.0, cy + r * 0.4, r * 0.3 * (1 - side * 0.3), r * 0.05, 0, 0, Math.PI);
+      ctx.fill();
+    }
+    // Cap: crown, a button on top, and the brim
+    ctx.fillStyle = look.cap;
+    ctx.beginPath();
+    ctx.ellipse(cx + side * r * 0.08, cy - r * 0.4, rx * 1.03, r * 0.72, 0, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ell(cx + side * r * 0.08, cy - r * 1.1, r * 0.11, r * 0.07, look.trim === look.cap ? '#ffffff' : look.trim);
+    ctx.fillStyle = shade(look.cap, -0.3);
+    ctx.beginPath();
+    ctx.ellipse(cx + off * 1.4, cy - r * 0.4, rx * (1.12 - side * 0.4), r * 0.17, 0, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // A round badge: jersey shoulders in team colors with the face on top.
+  function drawPortrait(cx, cy, r, p) {
+    const look = lookFor(p);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = shade(look.trim, -0.45);
+    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = '#eef1f5';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + r * 1.12, r * 0.95 * look.build, r * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = look.trim;
+    ctx.lineWidth = r * 0.08;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + r * 0.62, r * 0.2, r * 0.1, 0, 0, Math.PI);
+    ctx.stroke();
+    drawFace(cx, cy + r * 0.12, r * 0.62, look, 0);
+    ctx.restore();
+    ctx.strokeStyle = look.trim === look.cap ? 'rgba(255,255,255,0.5)' : look.trim;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   // ------------------------------------------------------------- pitcher figure
 
   // A generic stick-and-block figure. w: 0..1 through the windup, 1+ is follow-through.
   // Drawn as a right-hander (a lefty is mirrored). Points are [x, z, f]: x across
   // the body (+ = his glove side), z up, f forward out of his chest. The body
   // turns from the stretch, chest to third base (screen left), to face home.
-  function drawPitcher(w, throws) {
+  function drawPitcher(w, pitcher) {
+    const look = lookFor(pitcher);
     const base = proj(0, 0.8, V.moundDistanceFt);
-    const s = base.s;
+    const s = base.s * look.height;
     ctx.save();
     ctx.translate(base.x, base.y);
-    if (throws === 'L') ctx.scale(-1, 1);
+    if (pitcher.throws === 'L') ctx.scale(-1, 1);
     const t = clamp((w - V.pitcherTurnStart) / (V.pitcherTurnEnd - V.pitcherTurnStart), 0, 1);
     const turn = (1 - t * t * (3 - 2 * t)) * Math.PI / 2; // 90° sideways .. 0° facing home
     const cosT = Math.cos(turn);
@@ -289,7 +446,7 @@
     const lean = w < 1 ? 0 : 0.5 * Math.sin(Math.min(1, follow * 2) * Math.PI / 2);
     const PANTS = '#d9dde3';
     const JERSEY = '#eef1f5';
-    const TRIM = '#2b3a55';
+    const TRIM = look.trim;
 
     const hip = [lean * 0.3, 3.1 - lean * 0.4];
     const shoulderC = [lean * 0.6, 5.1 - lean * 0.6];
@@ -328,20 +485,12 @@
     limb(hip, knee, 0.42, PANTS);
     limb(knee, stride, 0.38, PANTS);
     // Torso, a little narrower side-on
-    const torsoW = lerp(1.0, 0.8, sinT);
+    const torsoW = lerp(1.0, 0.8, sinT) * look.build;
     limb(hip, shoulderC, torsoW, JERSEY);
     limb([hip[0], hip[1] + 0.2, 0.42 * sinT], [shoulderC[0], shoulderC[1] - 0.2, 0.42 * sinT], 0.12, TRIM);
-    // Head and cap, with the brim showing which way he faces
-    const head = [shoulderC[0], shoulderC[1] + 0.6];
-    ctx.fillStyle = '#c99a78';
-    ctx.beginPath();
-    ctx.arc(...pt(...head), 0.38 * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = TRIM;
-    ctx.beginPath();
-    ctx.arc(...pt(shoulderC[0], shoulderC[1] + 0.68), 0.4 * s, Math.PI, 0);
-    ctx.fill();
-    if (sinT > 0.05) limb([head[0], head[1] + 0.14], [head[0], head[1] + 0.1, 0.7], 0.14, TRIM);
+    // Head: a cartoon bobblehead, big on purpose so you can tell who's pitching
+    const head = pt(shoulderC[0], shoulderC[1] + 0.78);
+    drawFace(head[0], head[1], 0.64 * s, look, sinT);
 
     if (turn <= Math.PI / 4) throwingArm();
     limb(shL, gloveH, 0.3, JERSEY);
@@ -865,7 +1014,7 @@
     let w = 0;
     if (g.phase === 'windup') w = (time - g.phaseStart) / C.pacing.windupSec;
     else if (g.releaseAt && time - g.releaseAt < 1.4) w = 1 + (time - g.releaseAt) / 0.8;
-    drawPitcher(w, g.pitcher.throws);
+    drawPitcher(w, g.pitcher);
 
     // Pitch type and speed, shown only once the pitch has crossed the plate.
     const shown = (g.phase === 'pitch' && g.crossed) || g.phase === 'contact' ? p
@@ -1229,21 +1378,22 @@
       const tag = roster.hidden ? 'BONUS ROUND' : i === 7 ? 'FINAL BOSS' : i === 6 ? 'BOSS' : `LEVEL ${i + 1}`;
       text(tag, x + 18, y + 26, 14, i >= 6 || roster.hidden ? '#ff8a7a' : '#9fb3c8', 'left', 800);
       text(`${p.throws}HP`, x + cw - 18, y + 26, 14, '#9fb3c8', 'right', 700);
-      fitText(p.name, x + cw / 2, y + 66, cw - 30, 26, '#fff', 'center', 800);
+      drawPortrait(x + cw / 2, y + 64, 38, p);
+      fitText(p.name, x + cw / 2, y + 122, cw - 30, 24, '#fff', 'center', 800);
       const top = Math.max(...p.arsenal.map((a) => a.mph));
       const sub = p.nickname ? `“${p.nickname}” · tops out ~${top} mph` : p.rank ? `All-time #${p.rank} · tops out ~${top} mph` : `Tops out ~${top} mph`;
-      text(sub, x + cw / 2, y + 100, 16, '#c4d0de', 'center', 500);
-      fitText(arsenalText(p), x + cw / 2, y + 126, cw - 24, 15, '#9fd3ff', 'center', 600);
-      text(`Target: ${p.target} HR`, x + cw / 2, y + 168, 20, '#ffd24a', 'center', 800);
+      text(sub, x + cw / 2, y + 148, 14, '#c4d0de', 'center', 500);
+      fitText(arsenalText(p), x + cw / 2, y + 170, cw - 24, 14, '#9fd3ff', 'center', 600);
+      text(`Target: ${p.target} HR`, x + cw / 2, y + 199, 19, '#ffd24a', 'center', 800);
       const best = save.best[p.id];
       const longest = save.longest[p.id];
-      text(best !== undefined ? `Best: ${best} HR` : 'Best: –', x + cw / 2, y + 200, 18, '#fff', 'center', 600);
-      if (longest) text(`Longest: ${longest} ft`, x + cw / 2, y + 226, 15, '#c4d0de', 'center', 500);
+      const record = best !== undefined ? `Best: ${best} HR${longest ? ` · ${longest} ft` : ''}` : 'Best: –';
+      text(record, x + cw / 2, y + 226, 15, '#fff', 'center', 600);
       ctx.globalAlpha = 1;
       if (locked) {
-        text('🔒 LOCKED', x + cw / 2, y + ch - 30, 18, '#ffffff', 'center', 800);
+        text('🔒 LOCKED', x + cw / 2, y + ch - 12, 14, '#ffffff', 'center', 800);
       } else if (best !== undefined && best >= p.target) {
-        text('✓ CLEARED', x + cw - 18, y + ch - 22, 13, '#7dff9b', 'right', 800);
+        text('✓ CLEARED', x + cw - 18, y + ch - 14, 13, '#7dff9b', 'right', 800);
       }
     });
     button(30, H - 72, 160, 50, '← Back', () => { screen = 'roster'; confirmReset = false; }, { size: 20 });

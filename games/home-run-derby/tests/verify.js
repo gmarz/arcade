@@ -70,6 +70,16 @@ check('Hall of Fame is ranked: #8 first, the greatest (#1) is the final boss',
 }
 
 // ----------------------------------------------------------- hitting model
+{
+  const styles = ['short', 'long', 'mullet', 'curly'], facials = ['none', 'stubble', 'beard', 'mustache'];
+  const color = (c) => /^#[0-9a-f]{6}$/i.test(c);
+  const bad = ALL_PITCHERS.filter((p) => {
+    const l = CONFIG.looks[p.id];
+    return !l || !color(l.skin) || !color(l.hair) || !color(l.cap) || !color(l.trim) || !styles.includes(l.hairStyle) || !facials.includes(l.facial) || !(l.build > 0) || !(l.height > 0);
+  });
+  check('every pitcher has a complete cartoon look', bad.length === 0, bad.map((p) => p.id).join(', '));
+}
+
 section('Perfect swing is a home run against every pitcher');
 for (const p of ALL_PITCHERS) {
   const rng = M.makeRng(1234 + p.id.length);
