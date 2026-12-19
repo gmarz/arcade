@@ -95,6 +95,43 @@ const CONFIG = {
     foulLineDeg: 45,         // spray angle of the foul lines
   },
 
+  // Pitcher Challenge home runs earn points (kept even if you lose the round):
+  // perHomeRun at fromFt, plus perFt for every foot beyond. 330 ft ≈ 10, 450 ft ≈ 34.
+  points: {
+    perHomeRun: 10,
+    fromFt: 330,
+    perFt: 0.2,
+    minPerHomeRun: 10,
+  },
+
+  // Bats, bought in this order with points (the first is free). Each one helps:
+  //   barrel       scales the contact area (bigger = harder to whiff)
+  //   forgiveness  divides the exit-velocity cost of a miss-hit (bigger = more forgiving)
+  //   powerMph     added to a perfect swing's exit velocity (more carry on everything)
+  // Timing windows don't change. metal: a ping instead of a crack.
+  // look: colors for drawing (better bats look cooler).
+  // Player vs Player always uses the first bat, so it's fair.
+  bats: [
+    { id: 'wood', name: 'Wood Bat', cost: 0, barrel: 1.00, forgiveness: 1.00, powerMph: 0,
+      metal: false, blurb: 'Good old ash. Where everybody starts.',
+      look: { barrel: ['#d9a86c', '#c8935a', '#a87444'], handle: '#c8935a', grip: '#7a5130', bands: [], outline: '#7a5130' } },
+    { id: 'catx', name: 'Marucci CATX', cost: 300, barrel: 1.02, forgiveness: 1.04, powerMph: 0.4,
+      metal: true, blurb: 'Smooth, balanced, and easy to square up.',
+      look: { barrel: ['#4a4a52', '#1c1c22', '#0c0c10'], handle: '#2a2a30', grip: '#f2f2f2', bands: ['#d4af37', '#d4af37'], outline: '#000000', shine: 0.35 } },
+    { id: 'slugger', name: 'Louisville Slugger', cost: 700, barrel: 1.04, forgiveness: 1.09, powerMph: 0.9,
+      metal: true, blurb: 'A legend in a new alloy. More pop off the barrel.',
+      look: { barrel: ['#f4f6f8', '#b9c2cc', '#7d8894'], handle: '#9aa4ae', grip: '#c8102e', bands: ['#c8102e', '#ffffff', '#c8102e'], outline: '#4d5560', shine: 0.6 } },
+    { id: 'icon', name: 'Rawlings Icon', cost: 1300, barrel: 1.07, forgiveness: 1.14, powerMph: 1.4,
+      metal: true, blurb: 'Two-piece composite. Big sweet spot, big hits.',
+      look: { barrel: ['#ff3b3b', '#c0001a', '#5e000d'], handle: '#1a1a1a', grip: '#1a1a1a', bands: ['#ffffff', '#111111', '#ffffff'], outline: '#2a0006', shine: 0.5, glow: 'rgba(255,60,60,0.45)' } },
+    { id: 'hypefire', name: 'Easton Hype Fire', cost: 2200, barrel: 1.09, forgiveness: 1.19, powerMph: 1.9,
+      metal: true, blurb: 'Hot right out of the wrapper. Leaves a trail of fire.',
+      look: { barrel: ['#fff27a', '#ff9a1f', '#e3260b'], handle: '#2b0d02', grip: '#ff6a00', bands: ['#2b0d02', '#ffd24a'], outline: '#6b1600', shine: 0.5, glow: 'rgba(255,140,30,0.75)', trail: 'fire' } },
+    { id: 'tank', name: 'Soldier Tank', cost: 3500, barrel: 1.12, forgiveness: 1.25, powerMph: 2.5,
+      metal: true, blurb: 'The biggest barrel there is. Pure power.',
+      look: { barrel: ['#d6fff0', '#2ee88a', '#07502c'], handle: '#0d0f12', grip: '#39ff88', bands: ['#0d0f12', '#b8fffb', '#0d0f12'], outline: '#00ff9c', shine: 0.85, glow: 'rgba(57,255,160,1)', trail: 'electric', pulse: true } },
+  ],
+
   // Two rosters, each its own 8-level ladder (easiest first, final boss last).
   // Difficulty knobs per pitcher:
   //   tempo        multiplies flight time (lower = less reaction time)

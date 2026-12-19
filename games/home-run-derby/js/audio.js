@@ -70,8 +70,8 @@
     o.stop(t0 + dur + 0.05);
   }
 
-  // Bat crack; power 0..1 makes it sharper and louder.
-  function crack(power) {
+  // Bat crack; power 0..1 makes it sharper and louder. metal adds an aluminum ping.
+  function crack(power, metal) {
     if (!ready()) return;
     const t = ctx.currentTime;
     const p = Math.max(0.2, Math.min(1, power));
@@ -83,6 +83,10 @@
     bp.connect(envGain(t, 0.002, 0.9 * p, 0.09));
     tone('triangle', 1400 + 900 * p, 500, t, 0.06, 0.5 * p);
     tone('sine', 180, 90, t, 0.08, 0.4 * p);
+    if (metal) {
+      tone('sine', 2350, 2300, t, 0.32, 0.28 * p);
+      tone('sine', 3720, 3650, t, 0.2, 0.14 * p);
+    }
   }
 
   function whiff() {

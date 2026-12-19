@@ -50,7 +50,10 @@
   // ------------------------------------------------------------------ state
 
   let save = loadSave();
-  let screen = 'title'; // title | roster | select | play | results | champion | versusSetup | turnResults | versusResults
+  let screen = 'title'; // title | roster | select | shop | play | results | champion | versusSetup | turnResults | versusResults
+  let shopIndex = 0;     // highlighted bat in the shop
+  let shopReturn = 'select';
+  let shopFlash = null;  // { text, at } after buying a bat
   let time = 0;         // game clock in seconds; stops while paused
   let frameReal = performance.now() / 1000;
   let paused = false;
@@ -376,11 +379,98 @@
     return p;
   }
 
+  // Bat radius along its length (f: 0 at the knob, 1 at the end): thin handle,
+  // a smooth taper, then the full barrel.
+  function batRadius(f, rH, rB) {
+    if (f < 0.3) return rH;
+    if (f > 0.68) return rB;
+    const u = (f - 0.3) / 0.38;
+    return rH + (rB - rH) * u * u * (3 - 2 * u);
+  }
+
+  // Path for the part of a bat from f0 to f1, from screen points h (knob) to t (end).
+  function batPath(h, t, rH, rB, f0, f1) {
+    const dx = t.x - h.x, dy = t.y - h.y;
+    const dl = Math.hypot(dx, dy) || 1;
+    const nx = -dy / dl, ny = dx / dl;
+    const steps = 10;
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const f = f0 + (f1 - f0) * (i / steps);
+      const r = batRadius(f, rH, rB);
+      const px = h.x + dx * f + nx * r, py = h.y + dy * f + ny * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    if (f1 >= 1) {
+      const a = Math.atan2(ny, nx);
+      ctx.arc(t.x, t.y, rB, a, a + Math.PI, true);
+    }
+    for (let i = steps; i >= 0; i--) {
+      const f = f0 + (f1 - f0) * (i / steps);
+      const r = batRadius(f, rH, rB);
+      ctx.lineTo(h.x + dx * f - nx * r, h.y + dy * f - ny * r);
+    }
+    ctx.closePath();
+    return { nx, ny };
+  }
+
+  // Draws a bat in its look (cfg.bats[].look). Shared by the batter view and the shop.
+  function paintBat(h, t, rH, rB, look) {
+    ctx.save();
+    // Glow (pulsing on the very best bat)
+    if (look.glow) {
+      ctx.shadowColor = look.glow;
+      ctx.shadowBlur = rB * (look.pulse ? 2.2 + 1.2 * Math.sin(frameReal * 5) : 2.2);
+    }
+    // Body: shaded across its width so metal bats look round and shiny
+    const { nx, ny } = batPath(h, t, rH, rB, 0, 1);
+    const grad = ctx.createLinearGradient(t.x + nx * rB, t.y + ny * rB, t.x - nx * rB, t.y - ny * rB);
+    grad.addColorStop(0, look.barrel[0]);
+    grad.addColorStop(0.45, look.barrel[1]);
+    grad.addColorStop(1, look.barrel[2]);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    // Handle and grip tape
+    batPath(h, t, rH * 1.02, rB, 0, 0.3);
+    ctx.fillStyle = look.handle;
+    ctx.fill();
+    batPath(h, t, rH * 1.12, rB, 0.02, 0.2);
+    ctx.fillStyle = look.grip;
+    ctx.fill();
+    // Bands near the top of the taper, like the labels on a real bat
+    look.bands.forEach((c, i) => {
+      const f = 0.6 + i * 0.035;
+      batPath(h, t, rH, rB, f, f + 0.022);
+      ctx.fillStyle = c;
+      ctx.fill();
+    });
+    // Shine along the barrel
+    if (look.shine) {
+      const dx = t.x - h.x, dy = t.y - h.y;
+      ctx.strokeStyle = `rgba(255,255,255,${look.shine})`;
+      ctx.lineWidth = Math.max(1, rB * 0.22);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(h.x + dx * 0.7 + nx * rB * 0.45, h.y + dy * 0.7 + ny * rB * 0.45);
+      ctx.lineTo(h.x + dx * 0.95 + nx * rB * 0.45, h.y + dy * 0.95 + ny * rB * 0.45);
+      ctx.stroke();
+    }
+    // Outline and knob
+    batPath(h, t, rH, rB, 0, 1);
+    ctx.strokeStyle = look.outline;
+    ctx.lineWidth = Math.max(1, rB * 0.14);
+    ctx.stroke();
+    ctx.fillStyle = look.grip;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, rH * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   // Seen from behind a right-handed hitter: hands on the left, barrel reaching
   // across the plate. The sweep is faked by stretching the bat's length.
-  function drawBat(sweet, swingAge) {
-    const sp = proj(sweet.x, sweet.z, 0);
-    const SWING_DUR = 0.22;
+  function batPose(sweet, swingAge, SWING_DUR) {
     let handX, handZ, ang, len;
     if (swingAge === null || swingAge > SWING_DUR) {
       handX = sweet.x - 1.8;
@@ -405,36 +495,61 @@
       }
     }
     const L = 2.45 * len;
-    const h = proj(handX, handZ, 0);
     const tipX = handX + Math.cos(ang) * L;
     const tipZ = handZ - Math.sin(ang) * L;
-    const t = proj(tipX, tipZ, 0);
-    // Tapered bat
-    const dx = t.x - h.x, dy = t.y - h.y;
-    const dl = Math.hypot(dx, dy) || 1;
-    const nx = -dy / dl, ny = dx / dl;
-    const rHandle = 0.05 * S0, rBarrel = 0.12 * S0;
-    ctx.fillStyle = '#c8935a';
-    ctx.beginPath();
-    ctx.moveTo(h.x + nx * rHandle, h.y + ny * rHandle);
-    ctx.lineTo(t.x + nx * rBarrel, t.y + ny * rBarrel);
-    ctx.arc(t.x, t.y, rBarrel, Math.atan2(ny, nx), Math.atan2(ny, nx) + Math.PI, true);
-    ctx.lineTo(h.x - nx * rHandle, h.y - ny * rHandle);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#7a5130';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    return { h: proj(handX, handZ, 0), t: proj(tipX, tipZ, 0) };
+  }
+
+  function drawBat(sweet, swingAge, bat) {
+    const SWING_DUR = 0.22;
+    const look = bat.look;
+    const rH = 0.05 * S0, rB = 0.12 * S0 * bat.barrel;
+    // The best bats leave a trail through the swing.
+    if (look.trail && swingAge !== null && swingAge <= SWING_DUR + 0.06) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const colors = look.trail === 'fire' ? ['#fff27a', '#ffb02e', '#ff6a00', '#e3260b', '#a01000'] : ['#d9fff0', '#7dffb2', '#39ff88', '#1fd6c8', '#137a6a'];
+      for (let i = colors.length; i >= 1; i--) {
+        const age = swingAge - i * 0.014;
+        if (age < 0) continue;
+        const p = batPose(sweet, Math.min(age, SWING_DUR), SWING_DUR);
+        ctx.globalAlpha = 0.55 * (1 - i / (colors.length + 1));
+        batPath(p.h, p.t, rH, rB * 1.1, 0.5, 1);
+        ctx.fillStyle = colors[i - 1];
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    const { h, t } = batPose(sweet, swingAge, SWING_DUR);
+    paintBat(h, t, rH, rB, look);
+    // Electric sparks off the Soldier Tank's barrel
+    if (look.trail === 'electric' && (swingAge === null || swingAge > SWING_DUR)) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(160,255,210,0.9)';
+      ctx.lineWidth = 1.5;
+      const seed = Math.floor(frameReal * 12);
+      for (let k = 0; k < 2; k++) {
+        const rnd = (n) => { const v = Math.sin(seed * 12.9898 + k * 78.233 + n * 37.719) * 43758.5453; return v - Math.floor(v); };
+        if (rnd(0) < 0.5) continue;
+        const f = 0.7 + rnd(1) * 0.28;
+        let x = h.x + (t.x - h.x) * f, y = h.y + (t.y - h.y) * f;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let j = 0; j < 3; j++) { x += (rnd(2 + j) - 0.5) * rB * 2.4; y += (rnd(5 + j) - 0.5) * rB * 2.4; ctx.lineTo(x, y); }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     // Gloved hands
     ctx.fillStyle = '#1d2a44';
     ctx.beginPath();
     ctx.arc(h.x, h.y, 0.13 * S0, 0, Math.PI * 2);
     ctx.fill();
-    return sp;
   }
 
   function drawSweetSpot(sweet, ghost) {
     const p = proj(sweet.x, sweet.z, 0);
+    const barrel = g && g.bat ? g.bat.barrel : 1;
     ctx.save();
     ctx.globalAlpha = ghost ? 0.45 : 1;
     // Faint ellipse: where contact is still possible
@@ -442,11 +557,11 @@
     ctx.lineWidth = 1.5;
     ctx.setLineDash([5, 6]);
     ctx.beginPath();
-    ctx.ellipse(p.x, p.y, C.hit.contactRadiusXFt * S0, C.hit.contactRadiusZFt * S0, 0, 0, Math.PI * 2);
+    ctx.ellipse(p.x, p.y, C.hit.contactRadiusXFt * barrel * S0, C.hit.contactRadiusZFt * barrel * S0, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    // Sweet spot: about a ball wide
-    const r = V.ballRadiusFt * S0;
+    // Sweet spot: about a ball wide, a little wider on more forgiving bats
+    const r = V.ballRadiusFt * S0 * (g && g.bat ? 1 + (g.bat.forgiveness - 1) * 0.8 : 1);
     ctx.strokeStyle = ghost ? '#9fd3ff' : '#ffd24a';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -504,6 +619,7 @@
       versus: !!match,
       pitcher: roster.pitchers[level],
       round: match ? M.createRound(C, match.pitches) : M.createRound(C, undefined, roster.pitchers[level].target),
+      bat: match ? C.bats[0] : M.getBat(C, save.bat), // Player vs Player: everyone swings wood
       phase: 'intro',
       phaseStart: time,
       pitch: null,
@@ -554,6 +670,7 @@
 
   function showFeedback(result) {
     const f = M.describeResult(C, result);
+    if (!g.versus && result.homeRun) f.text += ` · +${result.points} pts`;
     g.feedback = { ...f, at: time, result };
   }
 
@@ -609,13 +726,13 @@
       return; // practice swing between pitches
     }
     const swingAt = at - C.hit.latencyCompSec;
-    const result = M.evaluateSwing(C, swingAt - g.crossAt, g.pitch.target.x - g.sweet.x, g.pitch.target.z - g.sweet.z);
+    const result = M.evaluateSwing(C, swingAt - g.crossAt, g.pitch.target.x - g.sweet.x, g.pitch.target.z - g.sweet.z, g.bat);
     g.swing = { at, sweet: { ...g.sweet }, result };
     if (result.outcome === 'miss') Sound.whiff();
   }
 
   function update(dt) {
-    if (screen === 'champion' || screen === 'versusResults') updateConfetti(dt);
+    if (screen === 'champion' || screen === 'versusResults' || screen === 'shop') updateConfetti(dt);
     if (screen !== 'play' || paused) return;
     const P = C.pacing;
     const age = time - g.phaseStart;
@@ -645,7 +762,7 @@
           const contactAt = Math.max(g.crossAt, g.swing.at);
           if (time >= contactAt) {
             g.contactAt = contactAt;
-            Sound.crack(r.quality);
+            Sound.crack(r.quality, g.bat.metal);
             setPhase('contact');
           }
         } else {
@@ -826,12 +943,12 @@
     }
 
     const swingAge = g.swingAnimAt === null ? null : time - g.swingAnimAt;
-    drawBat(g.sweet, swingAge);
+    drawBat(g.sweet, swingAge, g.bat);
     if (g.phase !== 'end') drawSweetSpot(g.sweet, false);
 
     drawFeedback();
     if (g.phase === 'intro') {
-      panel(W / 2 - 300, 120, 600, 90);
+      panel(W / 2 - 300, 120, 600, g.versus ? 90 : 120);
       if (g.versus) {
         const toBeat = versusScoreToBeat();
         fitText(`${currentPlayer().name}, you're up against ${g.pitcher.name}`, W / 2, 150, 570, 28, '#fff');
@@ -839,6 +956,7 @@
       } else {
         text(`${displayName(g.pitcher)} is on the mound`, W / 2, 150, 28, '#fff');
         text(g.roster.hidden ? `Hit ${g.pitcher.target} home runs off him. Almost nobody does.` : `Hit ${g.pitcher.target} home runs to advance`, W / 2, 185, 20, '#ffd24a', 'center', 600);
+        text(`Swinging the ${g.bat.name}`, W / 2, 222, 16, '#9fd3ff', 'center', 600);
       }
     }
     if (lastPointerType === 'touch') drawTouchControls();
@@ -920,11 +1038,16 @@
     text(`${r.homeRuns}`, 385, 43, 30, met ? '#7dff9b' : '#ffd24a', 'right', 900);
     text(goal === null ? '/ –' : `/ ${goal}`, 393, 45, 20, '#cfd8e3', 'left', 700);
 
-    text('PITCHES LEFT', 610, 18, 12, '#9fb3c8');
-    text(`${M.pitchesRemaining(r)}`, 610, 43, 28, '#fff', 'center', 900);
+    text('PITCHES LEFT', 600, 18, 12, '#9fb3c8');
+    text(`${M.pitchesRemaining(r)}`, 600, 43, 28, '#fff', 'center', 900);
 
-    text('LAST PITCH', 820, 18, 12, '#9fb3c8');
-    fitText(g.lastPitchLabel, 820, 43, 280, 20, '#fff', 'center', 700);
+    text('LAST PITCH', 800, 18, 12, '#9fb3c8');
+    fitText(g.lastPitchLabel, 800, 43, 180, 20, '#fff', 'center', 700);
+
+    if (!g.versus) {
+      text('POINTS', 1000, 18, 12, '#9fb3c8');
+      fitText((save.points + r.points).toLocaleString(), 1000, 43, 150, 26, '#7dd3ff', 'center', 900);
+    }
 
     // Pause and mute
     button(W - 128, 12, 52, 40, '❚❚', () => { paused = !paused; }, { size: 18 });
@@ -1136,7 +1259,100 @@
         confirmReset = true;
       }
     }, { size: 18, fill: confirmReset ? 'rgba(200,60,60,0.7)' : undefined });
-    text('Arrow keys + Enter also work · Tab switches roster', W / 2, H - 47, 15, 'rgba(255,255,255,0.55)', 'center', 500);
+    button(W / 2 - 190, H - 72, 380, 50, `🏏 Bat Shop · ${save.points.toLocaleString()} pts`, () => openShop('select'), { size: 20, primary: M.canBuyNextBat(C, save) });
+    text('Arrow keys + Enter also work · Tab switches roster · B opens the Bat Shop', W / 2, H - 11, 13, 'rgba(255,255,255,0.5)', 'center', 500);
+  }
+
+  // --------------------------------------------------------------- bat shop
+
+  function openShop(from) {
+    shopReturn = from;
+    shopIndex = Math.min(save.batsOwned, C.bats.length - 1);
+    shopFlash = null;
+    confetti = [];
+    screen = 'shop';
+  }
+
+  function shopAction(i) {
+    const b = C.bats[i];
+    if (i < save.batsOwned) {
+      save = M.equipBat(C, save, b.id);
+      writeSave();
+    } else if (i === save.batsOwned && M.canBuyNextBat(C, save)) {
+      save = M.buyNextBat(C, save).save;
+      writeSave();
+      shopFlash = { text: `You got the ${b.name}!`, at: frameReal };
+      startConfetti();
+      Sound.fanfare(false);
+    }
+  }
+
+  function drawShop() {
+    drawMenuBackdrop();
+    drawConfetti();
+    text('BAT SHOP', W / 2, 52, 50, '#fff', 'center', 900);
+    text(`${save.points.toLocaleString()} PTS`, W - 36, 52, 28, '#7dd3ff', 'right', 900);
+    text('Hit home runs in Pitcher Challenge to earn points. The longer the home run, the more it\'s worth.', W / 2, 96, 16, '#c4d0de', 'center', 500);
+    const n = C.bats.length;
+    const gap = 12;
+    const cw = Math.min(200, (W - 60 - gap * (n - 1)) / n);
+    const ch = 455;
+    const x0 = (W - (n * cw + (n - 1) * gap)) / 2;
+    const y = 122;
+    const last = C.bats[n - 1];
+    const maxPower = last.powerMph || 1, maxBarrel = last.barrel - 1 || 1, maxForgive = last.forgiveness - 1 || 1;
+    C.bats.forEach((b, i) => {
+      const x = x0 + i * (cw + gap);
+      const owned = i < save.batsOwned;
+      const isNext = i === save.batsOwned;
+      const inUse = save.bat === b.id;
+      const card = { x, y, w: cw, h: ch, onClick: () => { shopIndex = i; shopAction(i); } };
+      buttons.push(card);
+      const hover = (lastPointerType === 'mouse' && inRect(pointer, card)) || shopIndex === i;
+      panel(x, y, cw, ch,
+        inUse ? 'rgba(22,64,44,0.95)' : hover ? 'rgba(40,64,96,0.95)' : 'rgba(18,34,56,0.92)',
+        inUse ? '#7dff9b' : hover ? '#ffd24a' : 'rgba(255,255,255,0.15)');
+      ctx.globalAlpha = owned || isNext ? 1 : 0.6;
+      text(`BAT ${i + 1}`, x + 14, y + 22, 13, '#9fb3c8', 'left', 800);
+      if (i === n - 1) text('THE BEST', x + cw - 14, y + 22, 13, '#7dff9b', 'right', 800);
+      fitText(b.name, x + cw / 2, y + 54, cw - 20, 21, '#fff', 'center', 800);
+      // The bat, big and diagonal
+      paintBat({ x: x + 30, y: y + 262 }, { x: x + cw - 28, y: y + 96 }, 5, 13.5 * b.barrel, b.look);
+      // Stats
+      const bar = (label, frac, yy, color) => {
+        text(label, x + 14, yy, 12, '#9fb3c8', 'left', 800);
+        rrect(ctx, x + 14, yy + 9, cw - 28, 8, 4);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.fill();
+        rrect(ctx, x + 14, yy + 9, Math.max(8, (cw - 28) * (0.12 + 0.88 * frac)), 8, 4);
+        ctx.fillStyle = color;
+        ctx.fill();
+      };
+      bar('POWER', b.powerMph / maxPower, y + 292, '#ff9a5a');
+      bar('BARREL', (b.barrel - 1) / maxBarrel, y + 326, '#9fd3ff');
+      bar('SWEET SPOT', (b.forgiveness - 1) / maxForgive, y + 360, '#ffd24a');
+      ctx.globalAlpha = 1;
+      // Status / action
+      const by = y + ch - 62;
+      if (inUse) {
+        text('✓ IN USE', x + cw / 2, by + 24, 20, '#7dff9b', 'center', 900);
+      } else if (owned) {
+        button(x + 16, by, cw - 32, 48, 'Use this bat', () => { shopIndex = i; shopAction(i); }, { size: 18 });
+      } else if (isNext && save.points >= b.cost) {
+        button(x + 16, by, cw - 32, 48, `Buy · ${b.cost.toLocaleString()}`, () => { shopIndex = i; shopAction(i); }, { size: 18, primary: true });
+      } else if (isNext) {
+        text(`${b.cost.toLocaleString()} pts`, x + cw / 2, by + 12, 20, '#fff', 'center', 900);
+        text(`${(b.cost - save.points).toLocaleString()} more to go`, x + cw / 2, by + 38, 14, '#c4d0de', 'center', 600);
+      } else {
+        text(`🔒 ${b.cost.toLocaleString()} pts`, x + cw / 2, by + 12, 18, '#c4d0de', 'center', 800);
+        text(`Buy bat ${i} first`, x + cw / 2, by + 38, 13, '#9fb3c8', 'center', 600);
+      }
+    });
+    const sel = C.bats[shopIndex];
+    if (shopFlash && frameReal - shopFlash.at < 3) fitText(shopFlash.text, W / 2, y + ch + 30, W - 440, 26, '#7dff9b', 'center', 900);
+    else fitText(`${sel.name}: ${sel.blurb}`, W / 2, y + ch + 30, W - 440, 18, '#c4d0de', 'center', 600);
+    button(30, H - 72, 160, 50, '← Back', () => { screen = shopReturn; }, { size: 20 });
+    text('Arrow keys + Enter also work', W - 30, H - 47, 15, 'rgba(255,255,255,0.5)', 'right', 500);
   }
 
   // Pitcher Challenge, step 1: pick a roster. Each card shows that ladder's progress.
@@ -1206,16 +1422,22 @@
     text(o.passed ? 'TARGET MET!' : r.outOfReach ? 'Out of reach: not enough pitches left' : `${p.target - r.homeRuns} short of the target`, W / 2, 335, 30, o.passed ? '#7dff9b' : '#ff9a8a', 'center', 900);
     text(`Longest home run: ${r.longestHR ? `${r.longestHR} ft` : '–'}`, W / 2, 385, 20, '#fff', 'center', 600);
     text(`Pitches used: ${r.pitchesThrown}/${r.maxPitches}   Best vs ${p.name.split(' ').pop()}: ${save.best[p.id] || 0}`, W / 2, 418, 17, '#c4d0de', 'center', 500);
+    text(`+${o.pointsEarned.toLocaleString()} points   ·   ${save.points.toLocaleString()} total`, W / 2, 452, 20, '#7dd3ff', 'center', 800);
     const notes = [];
     if (o.newBest) notes.push('New personal best!');
     if (o.unlockedNew) notes.push(`Unlocked: ${g.roster.pitchers[g.level + 1].name}`);
-    if (notes.length) text(notes.join('   '), W / 2, 455, 20, '#ffd24a', 'center', 800);
+    const affordable = M.canBuyNextBat(C, save);
+    if (affordable) notes.push(`You can afford the ${M.nextBat(C, save).name}!`);
+    if (notes.length) fitText(notes.join('   '), W / 2, 485, 620, 18, '#ffd24a', 'center', 800);
     const hasNext = g.level + 1 < g.roster.pitchers.length && g.level + 1 < save.unlocked[g.rosterId];
-    const bw = 190;
-    const bx = W / 2 - (hasNext ? 3 * bw + 40 : 2 * bw + 20) / 2;
-    button(bx, 510, bw, 64, 'Retry', () => newGame(g.rosterId, g.level), { primary: !o.passed });
-    if (hasNext) button(bx + bw + 20, 510, bw, 64, 'Next pitcher', () => { selectIndex = g.level + 1; newGame(g.rosterId, g.level + 1); }, { primary: o.passed });
-    button(bx + (hasNext ? 2 : 1) * (bw + 20), 510, bw, 64, 'Pitcher select', () => { save.roster = g.rosterId; selectIndex = g.level; screen = 'select'; });
+    const list = [['Retry', () => newGame(g.rosterId, g.level), !o.passed]];
+    if (hasNext) list.push(['Next pitcher', () => { selectIndex = g.level + 1; newGame(g.rosterId, g.level + 1); }, o.passed]);
+    list.push(['Pitcher select', () => { save.roster = g.rosterId; selectIndex = g.level; screen = 'select'; }, false]);
+    if (affordable) list.push(['Bat Shop', () => openShop('results'), false]);
+    const gap = 14;
+    const bw = Math.min(190, (620 - gap * (list.length - 1)) / list.length);
+    const bx = W / 2 - (list.length * bw + (list.length - 1) * gap) / 2;
+    list.forEach(([label, fn, primary], i) => button(bx + i * (bw + gap), 515, bw, 64, label, fn, { primary, size: 22 }));
   }
 
   function startConfetti() {
@@ -1623,7 +1845,13 @@
         const i = Math.max(0, list.findIndex((r) => r.id === save.roster));
         switchRoster(list[(i + 1) % list.length].id);
       }
+      else if (k === 'b' || k === 'B') openShop('select');
       else if (k === 'Escape') screen = 'roster';
+    } else if (screen === 'shop') {
+      if (k === 'ArrowRight') shopIndex = Math.min(C.bats.length - 1, shopIndex + 1);
+      else if (k === 'ArrowLeft') shopIndex = Math.max(0, shopIndex - 1);
+      else if (k === 'Enter' || k === ' ') shopAction(shopIndex);
+      else if (k === 'Escape') screen = shopReturn;
     } else if (screen === 'results') {
       if (k === 'Enter' || k === ' ') newGame(g.rosterId, g.outcome.passed && g.level + 1 < save.unlocked[g.rosterId] ? g.level + 1 : g.level);
       else if (k === 'Escape') screen = 'select';
@@ -1665,6 +1893,7 @@
     if (screen === 'title') drawTitle();
     else if (screen === 'roster') drawRosterChoice();
     else if (screen === 'select') drawSelect();
+    else if (screen === 'shop') drawShop();
     else if (screen === 'play') drawPlay();
     else if (screen === 'results') drawResults();
     else if (screen === 'champion') drawChampion();

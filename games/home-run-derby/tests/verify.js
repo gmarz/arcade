@@ -278,6 +278,94 @@ section('Difficulty (simulated batter, see tests/difficulty.js)');
   check('Logan Webb\'s preview is exact', ALL_PITCHERS.find((p) => p.id === 'webb').previewFuzzIn === 0);
 }
 
+section('Points');
+{
+  const pts = (d) => M.homeRunPoints(CONFIG, d);
+  check(`longer home runs earn more points (330 ft ${pts(330)}, 400 ft ${pts(400)}, 450 ft ${pts(450)})`, pts(330) < pts(400) && pts(400) < pts(450));
+  check('every home run earns at least the minimum', pts(300) >= CONFIG.points.minPerHomeRun && pts(330) >= CONFIG.points.minPerHomeRun);
+  const pitch = M.generatePitch(CONFIG, current.pitchers[0], M.makeRng(1));
+  const hr = swingAt(pitch, 0, 0, 0);
+  check('a home run carries its points', hr.homeRun && hr.points === pts(hr.distance));
+  check('anything else is worth nothing', swingAt(pitch, 0.2, 0, 0).points === 0 && M.takenPitch().points === undefined);
+  const r = M.createRound(CONFIG, undefined, 10);
+  M.startPitch(r); M.resolvePitch(r, { homeRun: true, fair: true, distance: 420, points: pts(420) });
+  M.startPitch(r); M.resolvePitch(r, { homeRun: true, fair: true, distance: 350, points: pts(350) });
+  M.startPitch(r); M.resolvePitch(r, M.takenPitch());
+  check('a round adds up its home runs\' points', r.points === pts(420) + pts(350));
+  const res = M.applyRoundToSave(CONFIG, { ...M.defaultSave(CONFIG), points: 50 }, 'current', 0, r);
+  check('points are kept even when the round is lost', !res.passed && res.pointsEarned === r.points && res.save.points === 50 + r.points);
+}
+
+section('Bats');
+{
+  const bats = CONFIG.bats;
+  check('there are 6 bats: the starter plus 5 upgrades', bats.length === 6);
+  check('the first bat is free wood that changes nothing', bats[0].cost === 0 && bats[0].barrel === 1 && bats[0].forgiveness === 1 && bats[0].powerMph === 0 && !bats[0].metal);
+  check('each bat costs more and is better on every stat than the one before',
+    bats.every((b, i) => i === 0 || (b.cost > bats[i - 1].cost && b.barrel > bats[i - 1].barrel && b.forgiveness > bats[i - 1].forgiveness && b.powerMph > bats[i - 1].powerMph)));
+  check('every bat has a distinct look', new Set(bats.map((b) => b.look.barrel.join())).size === bats.length);
+
+  // Swinging the wood bat is exactly the same as no bat.
+  let same = true;
+  const rng = M.makeRng(9);
+  for (let i = 0; i < 3000; i++) {
+    const t = (rng() - 0.5) * 0.3, dx = (rng() - 0.5) * 1.4, dz = (rng() - 0.5) * 0.8;
+    const a = M.evaluateSwing(CONFIG, t, dx, dz), b = M.evaluateSwing(CONFIG, t, dx, dz, bats[0]);
+    if (a.outcome !== b.outcome || a.distance !== b.distance || a.homeRun !== b.homeRun) same = false;
+  }
+  check('the wood bat hits exactly like the original model', same);
+
+  // Swings land the same way against any pitcher (timing and offset from the ball).
+  const perfect = bats.every((bat) => M.evaluateSwing(CONFIG, 0, 0, 0, bat).homeRun);
+  const mistimed = bats.every((bat) => [-0.09, -0.1, 0.09, 0.1].every((t) => !M.evaluateSwing(CONFIG, t, 0, 0, bat).homeRun));
+  check('a perfect swing is a home run with every bat', perfect);
+  check('swings 90 ms early or late are never home runs, whatever the bat', mistimed);
+
+  const { expectedHomeRuns, SKILLS } = require('./difficulty.js');
+  const exp = (p, skill, bat) => expectedHomeRuns(CONFIG, p, SKILLS[skill], M.makeRng(21), 6000, bat);
+  const crochet = current.pitchers[3];
+  const rows = bats.map((b) => exp(crochet, 'beginner', b));
+  check(`each bat is easier to hit home runs with (beginner vs Crochet: ${rows.map((x) => x.toFixed(1)).join(' < ')})`,
+    rows.every((x, i) => i === 0 || x > rows[i - 1]));
+  const boss = hof.pitchers[7];
+  const woodBoss = exp(boss, 'average', bats[0]), bestBoss = exp(boss, 'average', bats[5]);
+  check(`the best bat helps a lot but doesn't make it a different game (average vs ${boss.name}: ${woodBoss.toFixed(1)} → ${bestBoss.toFixed(1)})`,
+    bestBoss > woodBoss * 1.4 && bestBoss < woodBoss * 2.2);
+  const babe = CONFIG.rosters.find((r) => r.id === 'babe').pitchers[0];
+  const babeBest = exp(babe, 'good', bats[5]);
+  check(`The Babe stays out of reach even with the best bat (good player: ${babeBest.toFixed(2)} vs target ${babe.target})`, babeBest < babe.target);
+
+  // Buying and equipping
+  let save = M.defaultSave(CONFIG);
+  check('you start with only the wood bat, and no points', save.batsOwned === 1 && save.bat === 'wood' && save.points === 0);
+  check('you can\'t buy a bat you can\'t afford', !M.canBuyNextBat(CONFIG, save) && M.buyNextBat(CONFIG, save).bought === null);
+  save = { ...save, points: bats[1].cost + 10 };
+  const bought = M.buyNextBat(CONFIG, save);
+  check('buying the next bat spends its cost and equips it', bought.bought.id === bats[1].id && bought.save.points === 10 && bought.save.batsOwned === 2 && bought.save.bat === bats[1].id);
+  check('you can switch back to a bat you own', M.equipBat(CONFIG, bought.save, 'wood').bat === 'wood');
+  check('...but not to one you don\'t', M.equipBat(CONFIG, bought.save, bats[3].id).bat === bats[1].id);
+  let rich = { ...M.defaultSave(CONFIG), points: 1e6 };
+  const order = [];
+  while (M.canBuyNextBat(CONFIG, rich)) { const r = M.buyNextBat(CONFIG, rich); order.push(r.bought.id); rich = r.save; }
+  check('bats are bought in order, and the last one ends the list', order.join() === bats.slice(1).map((b) => b.id).join() && M.nextBat(CONFIG, rich) === null);
+  const r = M.createRound(CONFIG, undefined, 10);
+  for (let i = 0; i < 25; i++) { M.startPitch(r); M.resolvePitch(r, { homeRun: true, fair: true, distance: 420, points: 28 }); }
+  const cheap = M.applyRoundToSave(CONFIG, { ...M.defaultSave(CONFIG), points: bats[1].cost - 1 }, 'current', 0, r);
+  check('the round result says when a new bat became affordable', cheap.newBatAffordable === true);
+}
+
+section('Saves with points and bats');
+{
+  const old = M.normalizeSave(CONFIG, { unlocked: { current: 3 }, best: {}, longest: {}, champion: {} });
+  check('an older save starts with no points and the wood bat', old.points === 0 && old.batsOwned === 1 && old.bat === 'wood');
+  const kept = M.normalizeSave(CONFIG, { points: 812, batsOwned: 3, bat: 'catx' });
+  check('points, owned bats, and the bat in use are kept', kept.points === 812 && kept.batsOwned === 3 && kept.bat === 'catx');
+  const junk = M.normalizeSave(CONFIG, { points: -5, batsOwned: 99, bat: 'nope' });
+  check('bad values are cleaned up', junk.points === 0 && junk.batsOwned === CONFIG.bats.length && junk.bat === CONFIG.bats[CONFIG.bats.length - 1].id);
+  const notOwned = M.normalizeSave(CONFIG, { batsOwned: 2, bat: 'tank' });
+  check('a bat you don\'t own can\'t be in use', notOwned.bat === CONFIG.bats[1].id);
+}
+
 section('Player vs Player standings');
 {
   const P = (name, homeRuns, longestHR) => ({ name, homeRuns, longestHR });

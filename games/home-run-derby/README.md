@@ -24,12 +24,22 @@ calls for the next one sooner.
   location hint, the least reaction time, and the most movement in the game;
   3 home runs off him earns the BEAT THE BABE title. He's the `babe` roster in
   `js/config.js` (`hidden: true`, `unlockedBy: 'hof'`).
+- **Points and bats** (Pitcher Challenge): every home run earns points, more
+  the farther it goes (330 ft ≈ 10, 450 ft ≈ 34). You keep them even if you
+  lose the round. Spend them in the **Bat Shop** (pitcher select screen, or
+  press B) on five upgrades, bought in order: Marucci CATX, Louisville
+  Slugger, Rawlings Icon, Easton Hype Fire, and Soldier Tank. Each one has a
+  bigger barrel (harder to whiff), a more forgiving sweet spot, and more power,
+  and looks flashier than the last. Metal bats ping instead of crack. Swing any
+  bat you own. The best bat turns roughly 5 home runs into 10 against a final
+  boss, but timing windows never change, and The Babe stays out of reach.
 - **Player vs Player**: 2–4 players (`versus.maxPlayers`) enter their names and
   pick a pitcher (any from either roster, unlocked or not) and how many pitches each
   player gets (5 to 25 in steps of 5, `versus.pitchCountStep`). Each player bats
   one round in turn, passing the device between rounds. Most home runs wins; a tie
   goes to the longest home run, and if that's tied too the players share the
-  win. Versus rounds don't affect Pitcher Challenge progress. Names and the
+  win. Everyone swings the wood bat, so it's fair. Versus rounds don't affect
+  Pitcher Challenge progress or points. Names and the
   last pitcher are remembered for next time.
 
 ## Run it
@@ -114,6 +124,10 @@ same result.
 affecting the others.
 
 Other useful knobs:
+
+- `bats`: each bat's `cost`, `barrel`, `forgiveness`, `powerMph`, and colors
+  (`look`). `points.*`: how much a home run is worth. To see what a bat does,
+  pass it to `expectedHomeRuns` in `tests/difficulty.js`.
 
 - `hit.latencyCompSec`: if most of your swings read "late" even when they
   feel on time, raise it a little (your display or input adds lag).

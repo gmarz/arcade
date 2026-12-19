@@ -133,24 +133,32 @@
   //   timingErr: swing time minus the time the ball crosses the plate (s), < 0 = early
   //   dx, dz:    ball position at the plate minus the sweet spot (ft)
   // Returns everything the UI needs to show the result.
-  function evaluateSwing(cfg, timingErr, dx, dz) {
+  // bat (optional, from cfg.bats; default the plain wood bat): barrel scales the
+  // contact area, forgiveness softens the exit-velocity cost of a miss-hit, and
+  // powerMph adds exit velocity. Timing windows are the same for every bat.
+  function evaluateSwing(cfg, timingErr, dx, dz, bat) {
     const h = cfg.hit;
-    const base = { timingErr, dx, dz, swung: true, homeRun: false, fair: false, distance: 0 };
+    const barrel = bat ? bat.barrel : 1;
+    const forgive = bat ? bat.forgiveness : 1;
+    const powerMph = bat ? bat.powerMph : 0;
+    const rZ = h.contactRadiusZFt * barrel;
+    const rX = h.contactRadiusXFt * barrel;
+    const base = { timingErr, dx, dz, swung: true, homeRun: false, fair: false, distance: 0, points: 0 };
 
     if (Math.abs(timingErr) > h.contactWindowSec) return { ...base, outcome: 'miss', missReason: 'timing' };
-    if (Math.abs(dz) > h.contactRadiusZFt) return { ...base, outcome: 'miss', missReason: 'vertical' };
-    if (Math.abs(dx) > h.contactRadiusXFt) return { ...base, outcome: 'miss', missReason: 'horizontal' };
+    if (Math.abs(dz) > rZ) return { ...base, outcome: 'miss', missReason: 'vertical' };
+    if (Math.abs(dx) > rX) return { ...base, outcome: 'miss', missReason: 'horizontal' };
 
     const tN = Math.abs(timingErr) / h.contactWindowSec;
-    const zN = dz / h.contactRadiusZFt;
-    const xN = Math.abs(dx) / h.contactRadiusXFt;
+    const zN = dz / rZ;
+    const xN = Math.abs(dx) / rX;
 
     // Early pulls the ball (negative spray = left field for a right-handed batter).
     const sprayDeg = (timingErr / h.foulWindowSec) * cfg.park.foulLineDeg;
     // Bat under the ball (ball above the sweet spot, dz > 0) lifts it.
     const launchDeg = h.idealLaunchDeg + zN * h.launchRangeDeg;
-    const quality = clamp(1 - h.timingPenalty * tN * tN - h.verticalPenalty * zN * zN - h.horizontalPenalty * xN * xN, 0, 1);
-    const exitMph = h.minExitMph + (h.maxExitMph - h.minExitMph) * quality;
+    const quality = clamp(1 - (h.timingPenalty * tN * tN + h.verticalPenalty * zN * zN + h.horizontalPenalty * xN * xN) / forgive, 0, 1);
+    const exitMph = h.minExitMph + (h.maxExitMph + powerMph - h.minExitMph) * quality;
 
     const fair = Math.abs(timingErr) <= h.foulWindowSec;
     const distance = Math.round(carryDistance(cfg, exitMph, launchDeg));
@@ -169,7 +177,14 @@
       fair, homeRun, contactType,
       sprayDeg, launchDeg, exitMph, quality, distance, fence,
       hangTime: hangTime(exitMph, launchDeg),
+      points: homeRun ? homeRunPoints(cfg, distance) : 0,
     };
+  }
+
+  // Points for a home run: the longer it goes, the more it's worth.
+  function homeRunPoints(cfg, distance) {
+    const pt = cfg.points;
+    return Math.max(pt.minPerHomeRun, Math.round(pt.perHomeRun + (distance - pt.fromFt) * pt.perFt));
   }
 
   function takenPitch() {
@@ -223,6 +238,7 @@
       pitchesResolved: 0,
       inPlay: false,
       homeRuns: 0,
+      points: 0,
       longestHR: 0,
       longestBall: 0,
       over: false,
@@ -252,6 +268,7 @@
     round.log.push(result);
     if (result.homeRun) {
       round.homeRuns++;
+      round.points += result.points || 0;
       round.longestHR = Math.max(round.longestHR, result.distance);
     }
     if (result.fair) round.longestBall = Math.max(round.longestBall, result.distance);
@@ -296,7 +313,7 @@
       unlocked[r.id] = 1;
       champion[r.id] = false;
     }
-    return { unlocked, best: {}, longest: {}, champion, roster: cfg.rosters[0].id };
+    return { unlocked, best: {}, longest: {}, champion, roster: cfg.rosters[0].id, points: 0, batsOwned: 1, bat: cfg.bats[0].id };
   }
 
   // Brings any stored save up to the current format. The first version had one
@@ -319,7 +336,43 @@
       save.champion[r.id] = save.champion[r.id] === true;
     }
     if (!rosterAvailable(cfg, save, save.roster)) save.roster = cfg.rosters[0].id;
+    const pts = Number(raw.points);
+    save.points = Number.isFinite(pts) ? Math.max(0, Math.floor(pts)) : 0;
+    const owned = Number(raw.batsOwned);
+    save.batsOwned = Number.isFinite(owned) ? clamp(Math.floor(owned), 1, cfg.bats.length) : 1;
+    const bi = cfg.bats.findIndex((b) => b.id === raw.bat);
+    save.bat = bi >= 0 && bi < save.batsOwned ? raw.bat : cfg.bats[save.batsOwned - 1].id;
     return save;
+  }
+
+  // ------------------------------------------------------------------ bats
+  // Bats are bought in order (cfg.bats, best last). batsOwned is how many of
+  // the list you own; you can swing any bat you own.
+
+  function getBat(cfg, batId) {
+    return cfg.bats.find((b) => b.id === batId) || cfg.bats[0];
+  }
+
+  function nextBat(cfg, save) {
+    return save.batsOwned < cfg.bats.length ? cfg.bats[save.batsOwned] : null;
+  }
+
+  function canBuyNextBat(cfg, save) {
+    const b = nextBat(cfg, save);
+    return !!b && save.points >= b.cost;
+  }
+
+  // Buying a bat spends its cost and equips it. Returns { save, bought }.
+  function buyNextBat(cfg, save) {
+    if (!canBuyNextBat(cfg, save)) return { save, bought: null };
+    const b = nextBat(cfg, save);
+    return { save: { ...save, points: save.points - b.cost, batsOwned: save.batsOwned + 1, bat: b.id }, bought: b };
+  }
+
+  function equipBat(cfg, save, batId) {
+    const i = cfg.bats.findIndex((b) => b.id === batId);
+    if (i < 0 || i >= save.batsOwned) return save;
+    return { ...save, bat: batId };
   }
 
   // Returns a new save after a finished round, plus what changed.
@@ -334,6 +387,8 @@
       champion: { ...save.champion },
     };
     const passed = round.homeRuns >= p.target;
+    const pointsEarned = round.points || 0;
+    next.points = (save.points || 0) + pointsEarned;
     const newBest = round.homeRuns > (next.best[p.id] || 0);
     if (newBest) next.best[p.id] = round.homeRuns;
     if (round.longestHR > (next.longest[p.id] || 0)) next.longest[p.id] = round.longestHR;
@@ -344,7 +399,8 @@
     }
     const wonGame = passed && levelIndex === roster.pitchers.length - 1;
     if (wonGame) next.champion[roster.id] = true;
-    return { save: next, passed, newBest, unlockedNew, wonGame };
+    const newBatAffordable = !canBuyNextBat(cfg, save) && canBuyNextBat(cfg, next);
+    return { save: next, passed, newBest, unlockedNew, wonGame, pointsEarned, newBatAffordable };
   }
 
   // ---------------------------------------------------------------- versus
@@ -369,6 +425,7 @@
     fenceDistance, carryDistance, hangTime, evaluateSwing, takenPitch, describeResult,
     createRound, pitchesRemaining, canPitch, startPitch, resolvePitch, updateRound,
     getRoster, rosterAvailable, availableRosters, defaultSave, normalizeSave, applyRoundToSave,
+    homeRunPoints, getBat, nextBat, canBuyNextBat, buyNextBat, equipBat,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = HRModel;

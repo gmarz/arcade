@@ -1,5 +1,6 @@
 // Difficulty estimate: a simulated batter swings at thousands of pitches from
-// each pitcher, and this reports expected home runs per 25 pitches.
+// each pitcher, and this reports expected home runs per 25 pitches (with the
+// wood bat unless a bat is passed to expectedHomeRuns).
 //
 //   node tests/difficulty.js
 //
@@ -30,7 +31,7 @@ function gauss(rng) {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-function expectedHomeRuns(cfg, pitcher, skill, rng, pitches = 6000) {
+function expectedHomeRuns(cfg, pitcher, skill, rng, pitches = 6000, bat = null) {
   const preview = pitcher.previewLocation !== undefined ? pitcher.previewLocation : cfg.assist.previewLocation;
   const total = pitcher.arsenal.reduce((s, a) => s + a.weight, 0);
   const meanFlight = pitcher.arsenal.reduce((s, a) => s + a.weight * M.flightTime(cfg, pitcher, a.mph), 0) / total;
@@ -55,7 +56,7 @@ function expectedHomeRuns(cfg, pitcher, skill, rng, pitches = 6000) {
       dx = pitch.brk.x * unseen * 0.7 + gauss(rng) * aim;
       dz = pitch.brk.z * unseen * 0.7 + gauss(rng) * aim;
     }
-    if (M.evaluateSwing(cfg, timingErr, dx, dz).homeRun) hr++;
+    if (M.evaluateSwing(cfg, timingErr, dx, dz, bat).homeRun) hr++;
   }
   return (cfg.round.maxPitches * hr) / pitches;
 }
