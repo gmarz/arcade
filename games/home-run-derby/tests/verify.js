@@ -161,6 +161,39 @@ section('Round ends at 25 pitches (no clock)');
   check('a home run on the 25th pitch counts', r.over && r.homeRuns === 1);
 }
 
+section('Round ends early once the target is out of reach');
+{
+  const hr = { homeRun: true, fair: true, distance: 410 };
+  const r = M.createRound(CONFIG, undefined, 10);
+  for (let i = 0; i < 15; i++) { M.startPitch(r); M.resolvePitch(r, M.takenPitch()); }
+  check('0 HR with 10 pitches left still has a chance at 10', !r.over && M.canPitch(r));
+  M.startPitch(r); M.resolvePitch(r, M.takenPitch());
+  check('0 HR with 9 pitches left ends the round', r.over && r.outOfReach && r.pitchesThrown === 16);
+  check('no pitch is thrown after it ends', M.startPitch(r) === false);
+
+  const r2 = M.createRound(CONFIG, undefined, 10);
+  for (let i = 0; i < 15; i++) { M.startPitch(r2); M.resolvePitch(r2, i < 3 ? hr : M.takenPitch()); }
+  check('3 HR with 10 pitches left keeps going', !r2.over);
+  for (let i = 0; i < 10; i++) { M.startPitch(r2); M.resolvePitch(r2, hr); }
+  check('hitting every remaining pitch out can still reach 10', r2.over && !r2.outOfReach && r2.homeRuns === 13);
+
+  const r3 = M.createRound(CONFIG, undefined, 10);
+  for (let i = 0; i < 10; i++) { M.startPitch(r3); M.resolvePitch(r3, hr); }
+  for (let i = 0; i < 15; i++) { M.startPitch(r3); M.resolvePitch(r3, M.takenPitch()); }
+  check('once the target is met the round plays out all 25 pitches', r3.pitchesThrown === 25 && !r3.outOfReach);
+
+  const v = M.createRound(CONFIG, 10);
+  while (M.canPitch(v)) { M.startPitch(v); M.resolvePitch(v, M.takenPitch()); }
+  check('versus rounds (no target) never end early', v.pitchesThrown === 10 && !v.outOfReach);
+
+  const off = M.createRound({ ...CONFIG, round: { ...CONFIG.round, endWhenOutOfReach: false } }, undefined, 10);
+  while (M.canPitch(off)) { M.startPitch(off); M.resolvePitch(off, M.takenPitch()); }
+  check('endWhenOutOfReach: false plays all 25 pitches', off.pitchesThrown === 25);
+
+  const failed = M.applyRoundToSave(CONFIG, M.defaultSave(CONFIG), 'current', 0, r);
+  check('an out-of-reach round counts as a loss', !failed.passed);
+}
+
 section('Progress');
 {
   let save = M.defaultSave(CONFIG);

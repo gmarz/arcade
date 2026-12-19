@@ -212,9 +212,13 @@
   // resolved.
 
   // maxPitches overrides the configured round length (used by Player vs Player).
-  function createRound(cfg, maxPitches) {
+  // target (optional): home runs needed. With cfg.round.endWhenOutOfReach, the
+  // round ends as soon as the pitches left can't get there.
+  function createRound(cfg, maxPitches, target) {
     return {
       maxPitches: maxPitches || cfg.round.maxPitches,
+      target: cfg.round.endWhenOutOfReach && target ? target : null,
+      outOfReach: false,
       pitchesThrown: 0,
       pitchesResolved: 0,
       inPlay: false,
@@ -258,6 +262,10 @@
   function updateRound(round) {
     if (round.over || round.inPlay) return round.over;
     if (round.pitchesThrown >= round.maxPitches) round.over = true;
+    else if (round.target && round.homeRuns + pitchesRemaining(round) < round.target) {
+      round.over = true;
+      round.outOfReach = true;
+    }
     return round.over;
   }
 

@@ -484,7 +484,7 @@
       rosterId: roster.id,
       versus: !!match,
       pitcher: roster.pitchers[level],
-      round: M.createRound(C, match ? match.pitches : undefined),
+      round: match ? M.createRound(C, match.pitches) : M.createRound(C, undefined, roster.pitchers[level].target),
       phase: 'intro',
       phaseStart: time,
       pitch: null,
@@ -718,6 +718,7 @@
       ctx.fillRect(0, 0, W, H);
       text('ROUND OVER', W / 2, H / 2 - 20, 72, '#fff', 'center', 900);
       text(`${g.round.homeRuns} home run${g.round.homeRuns === 1 ? '' : 's'}`, W / 2, H / 2 + 45, 32, '#ffd24a');
+      if (g.round.outOfReach) text(`Not enough pitches left to reach ${g.round.target}`, W / 2, H / 2 + 90, 24, '#ff9a8a', 'center', 700);
     }
     if (paused) drawPause();
   }
@@ -1183,7 +1184,7 @@
     text(`vs ${p.name}`, W / 2, 105, 26, '#c4d0de', 'center', 700);
     text(`${r.homeRuns}`, W / 2, 205, 130, o.passed ? '#7dff9b' : '#ffd24a', 'center', 900);
     text(`HOME RUN${r.homeRuns === 1 ? '' : 'S'}  ·  TARGET ${p.target}`, W / 2, 290, 22, '#fff', 'center', 800);
-    text(o.passed ? 'TARGET MET!' : `${p.target - r.homeRuns} short of the target`, W / 2, 335, 30, o.passed ? '#7dff9b' : '#ff9a8a', 'center', 900);
+    text(o.passed ? 'TARGET MET!' : r.outOfReach ? 'Out of reach: not enough pitches left' : `${p.target - r.homeRuns} short of the target`, W / 2, 335, 30, o.passed ? '#7dff9b' : '#ff9a8a', 'center', 900);
     text(`Longest home run: ${r.longestHR ? `${r.longestHR} ft` : '–'}`, W / 2, 385, 20, '#fff', 'center', 600);
     text(`Pitches used: ${r.pitchesThrown}/${r.maxPitches}   Best vs ${p.name.split(' ').pop()}: ${save.best[p.id] || 0}`, W / 2, 418, 17, '#c4d0de', 'center', 500);
     const notes = [];

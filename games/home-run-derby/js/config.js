@@ -6,6 +6,7 @@
 const CONFIG = {
   round: {
     maxPitches: 25,          // pitches per round (there's no clock)
+    endWhenOutOfReach: true, // Pitcher Challenge: end the round once the target can't be reached
   },
 
   pacing: {

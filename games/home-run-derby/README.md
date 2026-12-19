@@ -7,8 +7,9 @@ calls for the next one sooner.
 ## Modes
 
 - **Pitcher Challenge**: pick a roster, then clear each pitcher's home run
-  target to unlock the next one. Each roster is its own 8-level ladder with
-  its own progress and champion title:
+  target to unlock the next one. The round ends early, as a loss, once the
+  pitches left can't reach the target (`round.endWhenOutOfReach`). Each roster
+  is its own 8-level ladder with its own progress and champion title:
   - **Current MLB**: Logan Webb up to Tarik Skubal.
   - **Hall of Fame**: the greatest of all time, ranked, with #1 as the final
     boss: Sandy Koufax (#8), Lefty Grove, Christy Mathewson, Cy Young, Randy
@@ -66,7 +67,8 @@ node tests/verify.js
 This checks that a perfect swing is a home run against every pitcher (2,000
 pitches each), that swings 90+ ms early or late never are, that early pulls,
 late goes the other way, under is a pop-up, and over is a grounder, that a round
-ends after 25 pitches (and not before, however long it takes),
+ends after 25 pitches (and not before, however long it takes), or early once
+the target is out of reach,
 that unlocking works, and that Player vs Player standings and tiebreaks rank
 correctly.
 
