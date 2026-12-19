@@ -31,6 +31,12 @@ add a game.
   a release or just a commit or a test, ask.
 - Roll back a release: `git -C ~/code/arcade-live reset --hard HEAD@{1}`.
 
+## Commits
+
+- Don't commit unless the user says to. Make the change, leave it
+  uncommitted, and say it's ready. A request like "commit after each change"
+  covers only the work it came with.
+
 ## Constraints
 
 - Vanilla JavaScript and HTML canvas. No frameworks, no build step, no npm
