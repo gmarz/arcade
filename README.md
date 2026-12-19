@@ -36,6 +36,23 @@ The portal also shows that address when you open it on this computer.
 
 Needs Node 18 or newer. There are no dependencies to install.
 
+## Playing while you work on it
+
+Players use a separate copy so edits never reach them half-finished:
+
+- `~/code/arcade-live` is a git worktree on the `live` branch. Run the server
+  there (`npm start`, port 8080) for everyone to play.
+- Make changes here in `~/code/arcade` and try them on a second server:
+  `npm start -- --port 8081`.
+- To release: commit on `main`, run `npm test`, then
+  `git -C ~/code/arcade-live merge --ff-only main`. iPads pick it up the next
+  time they open a game or reload. Only changes to `server/server.js` need the
+  live server restarted.
+- To undo the last release: `git -C ~/code/arcade-live reset --hard HEAD@{1}`.
+- Keep the live server on port 8080: saved progress is tied to the address,
+  port included.
+- Lost the live folder? `git worktree add ../arcade-live live` recreates it.
+
 ## Layout
 
 ```

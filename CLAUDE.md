@@ -1,0 +1,45 @@
+# Arcade
+
+A local web server and portal for playing our browser games on any device on
+the home network. Games live in `games/<id>/`; the first is Home Run Derby Pro
+2027 (`games/home-run-derby/`). See README.md for the full layout and how to
+add a game.
+
+## Live copy: don't touch it
+
+- `~/code/arcade-live` is a git worktree on the `live` branch, served by
+  `npm start` on port **8080**. That's what the iPads load.
+- **Never edit files in `~/code/arcade-live`.** The server reads files fresh on
+  every request, so any edit there goes live immediately. Make all
+  changes here in `~/code/arcade` on `main`.
+- **Don't stop or restart the live server, or change its port, without asking.**
+  Someone may be mid-game, and saved progress is per origin (host + port), so
+  moving off 8080 hides their progress.
+- Test changes with a second server: `npm start -- --port 8081`.
+- Release only when the user asks: commit on `main`, run `npm test`, then
+  `git -C ~/code/arcade-live merge --ff-only main`. Game and portal changes need
+  no restart; only `server/server.js` changes need the live server restarted
+  (ask first).
+- Roll back a release: `git -C ~/code/arcade-live reset --hard HEAD@{1}`.
+
+## Constraints
+
+- Vanilla JavaScript and HTML canvas. No frameworks, no build step, no npm
+  dependencies (server included: Node standard library only).
+- Each game must also run when its `index.html` is double-clicked (file://), so
+  use relative paths and plain `<script>` tags, not ES modules.
+- Every game's `localStorage` keys get a game-specific prefix (all games share
+  one origin). Home Run Derby uses `hrdp2027.*`.
+- Home Run Derby: every tunable number belongs in `games/home-run-derby/js/config.js`;
+  the hitting model stays pure in `js/model.js`, separate from rendering.
+- No audio files: sounds and music are synthesized with the Web Audio API.
+
+## Testing
+
+- `npm test` runs the server tests and every `games/*/tests/*.js`. Keep them passing.
+- For browser checks, drive headless Chrome over the DevTools protocol. **Always
+  pass `--mute-audio`**: the game makes sound, and an unmuted test once played
+  through the user's speakers. To judge audio, render it offline
+  (`Sound.renderCrowd`, `Sound.renderMusic`) to a WAV the user can play.
+- `index.html#debug` exposes a read-only `window.HRD` for automated playtesting.
+- Put scratch scripts and screenshots outside the repo.
