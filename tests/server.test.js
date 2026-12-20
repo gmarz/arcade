@@ -54,7 +54,19 @@ function listen(server) {
   check('a custom entry file is linked directly', found[0].url === '/games/custom-entry/play.html');
   check('manifest fields come through', found[1].players === '1' && found[1].tags[0] === 'puzzle' && found[1].orientation === 'any' && found[1].thumbnail === null);
 
+  fs.writeFileSync(path.join(tmp, 'lineup.json'), JSON.stringify({ order: ['good-game'], hidden: [] }));
+  check('lineup.json puts games first in its order', listGames(tmp).map((g) => g.id).join() === 'good-game,custom-entry');
+  fs.writeFileSync(path.join(tmp, 'lineup.json'), JSON.stringify({ order: [], hidden: ['good-game'] }));
+  check('lineup.json hides games', listGames(tmp).map((g) => g.id).join() === 'custom-entry');
+  fs.writeFileSync(path.join(tmp, 'lineup.json'), '{ broken');
+  console.warn = () => {};
+  const broken = listGames(tmp);
+  console.warn = warn;
+  check('a broken lineup.json falls back to title order', broken.map((g) => g.id).join() === 'custom-entry,good-game');
+  fs.unlinkSync(path.join(tmp, 'lineup.json'));
+
   const real = listGames();
+  check('Home Run Derby is listed first', real[0] && real[0].id === 'home-run-derby', JSON.stringify(real.map((g) => g.id)));
   const derby = real.find((g) => g.id === 'home-run-derby');
   check('the real games/ folder includes Home Run Derby', !!derby && derby.url === '/games/home-run-derby/');
   const saved = fs.existsSync(GAMES_JSON) ? fs.readFileSync(GAMES_JSON, 'utf8') : '';

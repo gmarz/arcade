@@ -112,6 +112,21 @@ git config core.hooksPath .githooks
    uses on a static host like GitHub Pages, where there's no server to ask.
    `npm test` fails until you do.
 
+### Order and hide games
+
+`games/lineup.json` sets the order on the portal and which games are hidden:
+
+```json
+{
+  "order": ["home-run-derby", "floor-is-lava"],
+  "hidden": []
+}
+```
+
+Use the game's folder name. Games missing from `order` come after the listed
+ones, by title. A hidden game is left off the portal but still plays at its own
+URL. After editing it, run `npm run games-list` so the GitHub page matches.
+
 Conventions that keep games from stepping on each other:
 
 - **Prefix `localStorage` keys** with the game's name. Every game served by the

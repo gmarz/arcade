@@ -86,7 +86,26 @@ function listGames(gamesDir = GAMES_DIR) {
       tags: Array.isArray(manifest.tags) ? manifest.tags.filter((t) => typeof t === 'string') : [],
     });
   }
-  return games.sort((a, b) => a.title.localeCompare(b.title));
+  return arrange(games, gamesDir);
+}
+
+// games/lineup.json sets the portal's order and hides games:
+//   { "order": ["home-run-derby", ...], "hidden": ["some-game"] }
+// Games not in "order" come after, by title. Hidden games aren't listed but
+// still play at their own URL. Read on every request, so edits show on reload.
+function arrange(games, gamesDir) {
+  let lineup = {};
+  try {
+    lineup = JSON.parse(fs.readFileSync(path.join(gamesDir, 'lineup.json'), 'utf8')) || {};
+  } catch (e) {
+    if (e.code !== 'ENOENT') console.warn(`Ignoring games/lineup.json: ${e.message}`);
+  }
+  const order = Array.isArray(lineup.order) ? lineup.order : [];
+  const hidden = new Set(Array.isArray(lineup.hidden) ? lineup.hidden : []);
+  const rank = (g) => (order.includes(g.id) ? order.indexOf(g.id) : order.length);
+  return games
+    .filter((g) => !hidden.has(g.id))
+    .sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title));
 }
 
 // Addresses other devices can use. Physical Wi-Fi/Ethernet adapters (en0, eth0,

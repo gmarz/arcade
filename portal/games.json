@@ -1,19 +1,6 @@
 {
   "games": [
     {
-      "id": "floor-is-lava",
-      "title": "Floor Is Lava",
-      "description": "The living room floor has turned to lava. Hop from couch to bookshelf to pillow pile across 15 levels, with one button: tap to hop, hold to leap.",
-      "url": "games/floor-is-lava/",
-      "thumbnail": "games/floor-is-lava/thumbnail.png",
-      "orientation": "landscape",
-      "players": "1",
-      "tags": [
-        "platformer",
-        "one button"
-      ]
-    },
-    {
       "id": "home-run-derby",
       "title": "Home Run Derby Pro 2027",
       "description": "Climb the Today's Aces and Hall of Fame pitcher ladders, earn points for better bats, or go head to head with friends. Only home runs count.",
@@ -24,6 +11,19 @@
       "tags": [
         "sports",
         "baseball"
+      ]
+    },
+    {
+      "id": "floor-is-lava",
+      "title": "Floor Is Lava",
+      "description": "The living room floor has turned to lava. Hop from couch to bookshelf to pillow pile across 15 levels, with one button: tap to hop, hold to leap.",
+      "url": "games/floor-is-lava/",
+      "thumbnail": "games/floor-is-lava/thumbnail.png",
+      "orientation": "landscape",
+      "players": "1",
+      "tags": [
+        "platformer",
+        "one button"
       ]
     }
   ]
