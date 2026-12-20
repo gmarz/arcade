@@ -2,8 +2,9 @@
 
 A local web server and portal for playing our browser games on any device on
 the home network. Games live in `games/<id>/`: Home Run Derby Pro 2027
-(`games/home-run-derby/`), Floor Is Lava (`games/floor-is-lava/`), and Pocket
-Links (`games/pocket-links/`, with online play). See README.md for the full
+(`games/home-run-derby/`), Floor Is Lava (`games/floor-is-lava/`), Pocket
+Links (`games/pocket-links/`), and Spades (`games/spades/`); the last two have
+online play. See README.md for the full
 layout and how to add a game.
 
 ## Live copy: don't touch it
@@ -68,7 +69,7 @@ layout and how to add a game.
   use relative paths and plain `<script>` tags, not ES modules.
 - Every game's `localStorage` keys get a game-specific prefix (all games share
   one origin). Home Run Derby uses `hrdp2027.*`, Floor Is Lava `floorislava.*`,
-  Pocket Links `pocketlinks.*`.
+  Pocket Links `pocketlinks.*`, Spades `spades.*`.
 - Home Run Derby: every tunable number belongs in `games/home-run-derby/js/config.js`;
   the hitting model stays pure in `js/model.js`, separate from rendering.
 - Floor Is Lava: every tunable number belongs in `games/floor-is-lava/js/config.js`;
@@ -76,6 +77,9 @@ layout and how to add a game.
 - Pocket Links: every tunable number belongs in `games/pocket-links/shared/config.js`
   and the holes in `shared/holes.js`; physics and rules stay pure in `shared/`,
   which the server also runs for online rounds.
+- Spades: numbers in `games/spades/shared/config.js`; rules and computer players
+  stay pure in `shared/rules.js`, which the server runs for online games. Its
+  `view()` must never send a player anyone else's cards or the deck's seed.
 - No audio files: sounds and music are synthesized with the Web Audio API.
 
 ## Testing
@@ -99,3 +103,6 @@ layout and how to add a game.
 - Pocket Links: `tests/verify.js` checks clubs, lies, the course (par or better
   with ideal shots, calm and windy), penalties, turn order, and round lengths;
   `tests/online.js` plays a 4-player online round through the real server.
+- Spades: `tests/verify.js` checks dealing, legal plays, scoring, seats, hidden
+  cards, and 300 games with computers; `tests/online.js` plays a whole online
+  game through the real server.

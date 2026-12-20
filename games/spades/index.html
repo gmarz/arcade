@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Spades</title>
+  <link rel="stylesheet" href="style.css?v=2026.12.19.21">
+</head>
+<body>
+  <canvas id="game" aria-label="Spades card table"></canvas>
+
+  <section id="menu" class="panel" hidden>
+    <h1>Spades</h1>
+    <p class="sub">Partners, bids, and tricks</p>
+    <div class="stack">
+      <button type="button" id="m-solo" class="primary big">Play with computers</button>
+      <p class="note">You and a computer partner against two computers</p>
+      <button type="button" id="m-online" class="big" disabled>Play online</button>
+      <p class="note" id="m-online-note">Checking for the arcade server…</p>
+    </div>
+    <div id="m-stats" class="best"></div>
+    <a id="m-back" class="back" href="../../">← All games</a>
+  </section>
+
+  <form id="setup-solo" class="panel" autocomplete="off" hidden>
+    <h2>Play with computers</h2>
+    <div class="row">
+      <label class="label" for="s-name">Your name</label>
+      <input id="s-name" maxlength="16" placeholder="Your name">
+    </div>
+    <div class="rules" id="s-rules"></div>
+    <div class="actions">
+      <button type="button" class="secondary" data-back>Back</button>
+      <button type="submit" class="primary">Deal</button>
+    </div>
+  </form>
+
+  <form id="setup-online" class="panel" autocomplete="off" hidden>
+    <h2>Play online</h2>
+    <div class="row">
+      <label class="label" for="o-name">Your name</label>
+      <input id="o-name" maxlength="16" placeholder="Your name">
+    </div>
+    <div class="choice">
+      <h3>Start a new game</h3>
+      <p class="note">You’ll get a code and a link for up to 3 friends. Computers fill empty seats.</p>
+      <button type="button" class="primary wide-btn" id="o-create">Create game</button>
+    </div>
+    <div class="choice">
+      <h3>Join a game</h3>
+      <p class="note">Enter the code from whoever started it.</p>
+      <div class="row">
+        <input id="o-code" maxlength="6" placeholder="Code, like K7QF" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="Game code">
+        <button type="button" class="primary" id="o-join">Join</button>
+      </div>
+    </div>
+    <p class="error" id="o-error" hidden></p>
+    <div class="actions">
+      <button type="button" class="secondary" data-back>Back</button>
+    </div>
+  </form>
+
+  <form id="join" class="panel" autocomplete="off" hidden>
+    <h2>Join the game</h2>
+    <p class="sub" id="j-sub">Enter your name to join.</p>
+    <div class="row">
+      <label class="label" for="j-name">Your name</label>
+      <input id="j-name" maxlength="16" placeholder="Your name">
+    </div>
+    <p class="error" id="j-error" hidden></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="j-menu">Menu</button>
+      <button type="submit" class="primary" id="j-go">Join</button>
+    </div>
+  </form>
+
+  <section id="lobby" class="panel" hidden>
+    <h2>Game <span id="lb-code" class="code"></span></h2>
+    <p class="sub" id="lb-sub"></p>
+    <div class="share">
+      <input id="lb-link" readonly aria-label="Share link">
+      <button type="button" id="lb-copy">Copy</button>
+    </div>
+    <ul id="lb-players" class="players"></ul>
+    <div class="rules" id="lb-rules"></div>
+    <p class="note" id="lb-note"></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="lb-leave">Leave</button>
+      <button type="button" class="primary" id="lb-start">Start game</button>
+    </div>
+  </section>
+
+  <section id="hand" class="panel wide" hidden>
+    <h2 id="h-title">Hand over</h2>
+    <div class="teams" id="h-teams"></div>
+    <h3 class="history-title">All hands</h3>
+    <div class="table-wrap"><table id="h-table" class="history"></table></div>
+    <p class="note" id="h-note"></p>
+    <div class="actions">
+      <span></span>
+      <button type="button" class="primary" id="h-next">Next hand</button>
+    </div>
+  </section>
+
+  <section id="final" class="panel wide" hidden>
+    <h2 id="f-title">Game over</h2>
+    <p class="sub" id="f-sub"></p>
+    <div class="teams" id="f-teams"></div>
+    <h3 class="history-title">All hands</h3>
+    <div class="table-wrap"><table id="f-table" class="history"></table></div>
+    <p class="note" id="f-note"></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="f-menu">Menu</button>
+      <button type="button" class="primary" id="f-rematch">Rematch</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <div id="rotate">
+    <div>
+      <div class="icon">⟳</div>
+      Rotate your phone to landscape to play.
+    </div>
+  </div>
+  <noscript>This game needs JavaScript.</noscript>
+
+  <!-- Plain scripts (not modules) so double-clicking index.html works from file:// -->
+  <script src="js/version.js?v=2026.12.19.21"></script>
+  <script src="shared/config.js?v=2026.12.19.21"></script>
+  <script src="shared/rules.js?v=2026.12.19.21"></script>
+  <script src="../../portal/online.js?v=2026.12.19.21"></script>
+  <script src="js/audio.js?v=2026.12.19.21"></script>
+  <script src="js/game.js?v=2026.12.19.21"></script>
+</body>
+</html>

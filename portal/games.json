@@ -39,6 +39,19 @@
         "platformer",
         "one button"
       ]
+    },
+    {
+      "id": "spades",
+      "title": "Spades",
+      "description": "The classic partnership card game: bid your tricks, cover your partner's Nil, and watch your bags. Play with computers, or online with up to 3 friends.",
+      "url": "games/spades/",
+      "thumbnail": "games/spades/thumbnail.png",
+      "orientation": "landscape",
+      "players": "1–4",
+      "tags": [
+        "cards",
+        "online"
+      ]
     }
   ]
 }
