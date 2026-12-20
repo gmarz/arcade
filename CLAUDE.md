@@ -48,6 +48,17 @@ README.md for the full layout and how to add a game.
   `git config core.hooksPath .githooks` (set in this clone). Don't edit
   `version.js` or those `?v=` values by hand, and don't skip the hook (`--no-verify`).
 
+## Online play
+
+- Online rounds go through the arcade server: `server/ws.js` (WebSockets on the
+  standard library), `server/rooms.js` (rooms, seats, turns), and
+  `portal/online.js` in the browser. See README.md, "Online play".
+- The server is the authority: clients send moves, the game's rules module
+  (named by `"online"` in its `game.json`) decides results. Never trust a
+  client's result.
+- Rule modules load fresh for each new room, but changes to `server/*.js` need a
+  live server restart, and a restart ends online rounds in progress.
+
 ## Constraints
 
 - Vanilla JavaScript and HTML canvas. No frameworks, no build step, no npm

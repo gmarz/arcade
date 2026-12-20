@@ -59,15 +59,74 @@ Players use a separate copy so edits never reach them half-finished:
 ```
 index.html         the portal: the landing page that lists the games
 server/server.js   the web server (Node standard library only)
-portal/            the portal's styles, script, icons, and games.json
+server/ws.js       WebSocket support for online play, also standard library only
+server/rooms.js    online rooms: lobby, seats, turns, reconnecting
+portal/            the portal's styles, script, icons, games.json, and online.js
 games/<id>/        one folder per game, served at /games/<id>/
 tests/             server tests, plus a runner for every game's tests
 .githooks/         stamps the version on every commit
 ```
 
 The server only serves `index.html`, `portal/`, and `games/`, never the rest of the repo, and
-only answers GET and HEAD. Files are sent with `no-cache`, so after you edit a
+only answers GET and HEAD (plus WebSocket connections on `/ws` for online play). Files are sent with `no-cache`, so after you edit a
 game, reloading on the iPad picks up the change.
+
+## Online play
+
+Games can offer online rounds through the arcade server: one player creates a
+round and gets a link like `/games/<id>/?room=K7QF`, friends open it and join
+the lobby (up to 4), and the host starts. The server decides everything:
+players only send their moves, the server runs the game's rules, and everyone
+gets the same result at the same time.
+
+What the framework handles for every game:
+
+- Room codes, the lobby, and closing it once the round starts.
+- Seats: each player's browser keeps a seat token, so a refresh or a dropped
+  connection reopens the same link back into the same seat.
+- Turns: moves out of turn are rejected.
+- If the host leaves for 15 seconds, the next player becomes host. If the
+  player whose turn it is has been away for 60 seconds, the host can skip them.
+- Rematch with the same players and link.
+- Rounds live in the server's memory and are deleted after an hour without
+  play. Restarting the server ends any round in progress.
+
+Online play needs the server: from a file or on GitHub Pages, games show online
+as unavailable and local play still works.
+
+### Adding online play to a game
+
+1. Write the game's rules as plain JS that loads both as a `<script>` and as a
+   Node module (see `games/pocket-links/shared/rules.js`). It exports:
+   `minPlayers`, `maxPlayers`, `options(raw)`, `setup({ players, options, seed })`,
+   `turn(state)`, `act(state, seat, action, { host })`, `skip(state, seat)`,
+   `isOver(state)`, and optionally `view(state, seat)`. State is plain JSON.
+2. Point to it from `game.json`: `"online": "shared/rules.js"`. The server loads
+   it fresh for each new room, so rule changes don't need a restart.
+3. In the page, load `../../portal/online.js` and use `ArcadeOnline`:
+   `check()` (can we play online here?), `connect(gameId, handlers)`, then
+   `create`, `join`, `resume`, `start`, `act`, `skip`, `rematch`, `leave`.
+
+## Put the arcade online
+
+GitHub Pages serves the games, but it can't run the server, so online rounds
+need a Node host. [Render](https://render.com)'s free plan works:
+
+1. Sign in to Render with your GitHub account.
+2. **New → Web Service**, and pick the `arcade` repository.
+3. Settings:
+   - **Branch:** `live`, so it updates when you release.
+   - **Runtime:** Node.
+   - **Build command:** `npm install` (there's nothing to install, but Render wants one).
+   - **Start command:** `npm start`.
+   - **Instance type:** Free.
+4. **Create Web Service.** After a minute or two you get an address like
+   `https://arcade-xxxx.onrender.com`. Share that; online round links work from it.
+
+Render sets `PORT` and the server reads it. Each push to `live` redeploys,
+which ends online rounds in progress. The free plan sleeps after 15 minutes
+without visitors, and the first visit after that takes about a minute to wake.
+Saved progress is per address, so it's separate from the home server's.
 
 ## Version
 
@@ -147,4 +206,7 @@ npm test
 
 Runs the server tests (game discovery, routing, that `portal/games.json` is up
 to date, and that nothing outside `index.html`, `portal/`, and `games/` can be
-fetched) and every game's tests.
+fetched), the online framework tests (rooms, turns, reconnecting, host handoff,
+skipping, expiry, and WebSocket framing, using a tiny test game), and every
+game's tests. The online tests use Node's built-in WebSocket client, so they
+need Node 22 or newer.

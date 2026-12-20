@@ -1,4 +1,4 @@
-// Runs the server tests and every game's tests (games/*/tests/*.js).
+// Runs tests/*.test.js and every game's tests (games/*/tests/*.js).
 'use strict';
 
 const { spawnSync } = require('child_process');
@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.resolve(__dirname, '..');
-const suites = [path.join(__dirname, 'server.test.js')];
+const suites = fs.readdirSync(__dirname).filter((f) => f.endsWith('.test.js')).sort().map((f) => path.join(__dirname, f));
 for (const game of fs.readdirSync(path.join(root, 'games'))) {
   const dir = path.join(root, 'games', game, 'tests');
   if (!fs.existsSync(dir)) continue;

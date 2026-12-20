@@ -9,9 +9,12 @@
 //   /games/<id>/...     a game's files
 //   /api/games          JSON list of games, read from games/*/game.json
 //   /api/info           server name and the URLs other devices can use
+//   /ws                 WebSocket for online rounds (see rooms.js)
 'use strict';
 
 const http = require('http');
+const ws = require('./ws.js');
+const { createRooms } = require('./rooms.js');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -163,8 +166,8 @@ function serveFile(req, res, filePath) {
 }
 
 // shareUrls: whether other devices can reach this server (false when bound to localhost).
-function createServer({ name = 'Arcade', gamesDir = GAMES_DIR, shareUrls = true } = {}) {
-  return http.createServer((req, res) => {
+function createServer({ name = 'Arcade', gamesDir = GAMES_DIR, shareUrls = true, online = {} } = {}) {
+  const server = http.createServer((req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     let pathname;
     try {
@@ -198,6 +201,21 @@ function createServer({ name = 'Arcade', gamesDir = GAMES_DIR, shareUrls = true 
     }
     return send(res, 404, 'Not found');
   });
+
+  // Online rounds: WebSocket connections on /ws, handed to the rooms service.
+  const rooms = createRooms({ gamesDir, ...online });
+  server.rooms = rooms;
+  server.on('upgrade', (req, socket, head) => {
+    let pathname = '';
+    try { pathname = new URL(req.url, 'http://localhost').pathname; } catch (e) { /* bad URL */ }
+    if (pathname !== '/ws') { socket.destroy(); return; }
+    const conn = ws.accept(req, socket);
+    if (!conn) return;
+    rooms.handle(conn);
+    if (head && head.length) conn.onData(head);
+  });
+  server.on('close', () => rooms.close());
+  return server;
 }
 
 if (require.main === module) {
