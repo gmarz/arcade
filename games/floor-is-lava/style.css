@@ -1,0 +1,47 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #1a0b06;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+#game {
+  display: block;
+  touch-action: none;
+}
+
+#rotate {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #1a0b06;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+#rotate .icon {
+  font-size: 64px;
+  margin-bottom: 12px;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotate { display: flex; }
+}

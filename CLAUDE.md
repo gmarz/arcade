@@ -1,9 +1,9 @@
 # Arcade
 
 A local web server and portal for playing our browser games on any device on
-the home network. Games live in `games/<id>/`; the first is Home Run Derby Pro
-2027 (`games/home-run-derby/`). See README.md for the full layout and how to
-add a game.
+the home network. Games live in `games/<id>/`: Home Run Derby Pro 2027
+(`games/home-run-derby/`) and Floor Is Lava (`games/floor-is-lava/`). See
+README.md for the full layout and how to add a game.
 
 ## Live copy: don't touch it
 
@@ -55,9 +55,11 @@ add a game.
 - Each game must also run when its `index.html` is double-clicked (file://), so
   use relative paths and plain `<script>` tags, not ES modules.
 - Every game's `localStorage` keys get a game-specific prefix (all games share
-  one origin). Home Run Derby uses `hrdp2027.*`.
+  one origin). Home Run Derby uses `hrdp2027.*`, Floor Is Lava `floorislava.*`.
 - Home Run Derby: every tunable number belongs in `games/home-run-derby/js/config.js`;
   the hitting model stays pure in `js/model.js`, separate from rendering.
+- Floor Is Lava: every tunable number belongs in `games/floor-is-lava/js/config.js`;
+  physics and level generation stay pure in `js/model.js`, separate from drawing.
 - No audio files: sounds and music are synthesized with the Web Audio API.
 
 ## Testing
@@ -74,3 +76,7 @@ add a game.
   Fame harder than Today's Aces (`tests/verify.js` checks this). The model
   overrates real players, so anchor tuning on Logan Webb as he is today.
 - Put scratch scripts and screenshots outside the repo.
+- Floor Is Lava levels: `node games/floor-is-lava/tests/verify.js --table` replays every
+  level with the game's physics (reach, jump windows, a full run, 30-60s) and
+  prints how tight each level is. Keep it passing after any change to
+  `config.js` or `model.js`.

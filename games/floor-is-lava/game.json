@@ -1,0 +1,9 @@
+{
+  "title": "Floor Is Lava",
+  "description": "The living room floor has turned to lava. Hop from couch to bookshelf to pillow pile across 15 levels, with one button: tap to hop, hold to leap.",
+  "entry": "index.html",
+  "thumbnail": "thumbnail.png",
+  "orientation": "landscape",
+  "players": "1",
+  "tags": ["platformer", "one button"]
+}

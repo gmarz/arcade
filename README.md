@@ -7,6 +7,7 @@ folder each; the portal lists whatever it finds there.
 Current games:
 
 - **Home Run Derby Pro 2027** (`games/home-run-derby/`)
+- **Floor Is Lava** (`games/floor-is-lava/`)
 
 ## Play
 
@@ -115,7 +116,7 @@ Conventions that keep games from stepping on each other:
 
 - **Prefix `localStorage` keys** with the game's name. Every game served by the
   Arcade shares one origin, so `best` in one game would overwrite `best` in
-  another. (Home Run Derby uses `hrdp2027.*`.)
+  another. (Home Run Derby uses `hrdp2027.*`, Floor Is Lava `floorislava.*`.)
 - **Link back to the portal** with `location.href = '../../'` (a relative path,
   so it also works when the arcade lives under a subfolder), shown only when
   `location.protocol !== 'file:'`, so the button doesn't appear when the game
