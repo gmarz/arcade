@@ -25,6 +25,20 @@
         "platformer",
         "one button"
       ]
+    },
+    {
+      "id": "pocket-links",
+      "title": "Pocket Links",
+      "description": "Nine holes of top-down golf with a three-click swing, wind, water, and doglegs. Play alone, pass the device to friends, or send a link to play online.",
+      "url": "games/pocket-links/",
+      "thumbnail": "games/pocket-links/thumbnail.png",
+      "orientation": "landscape",
+      "players": "1–4",
+      "tags": [
+        "sports",
+        "golf",
+        "online"
+      ]
     }
   ]
 }

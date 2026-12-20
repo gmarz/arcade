@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Pocket Links</title>
+  <link rel="stylesheet" href="style.css?v=2026.12.19.18">
+</head>
+<body>
+  <canvas id="game" aria-label="Pocket Links golf course"></canvas>
+
+  <!-- Menus and forms, layered over the course. Real inputs so phone keyboards work for names. -->
+  <section id="menu" class="panel" hidden>
+    <h1>Pocket Links</h1>
+    <p class="sub">Nine holes of pocket-sized golf</p>
+    <div class="stack">
+      <button type="button" id="m-local" class="primary big">Play on this device</button>
+      <p class="note">1 to 4 players, passing the device</p>
+      <button type="button" id="m-online" class="big" disabled>Play online</button>
+      <p class="note" id="m-online-note">Checking for the arcade server…</p>
+    </div>
+    <div id="m-best" class="best"></div>
+    <a id="m-back" class="back" href="../../">← All games</a>
+  </section>
+
+  <form id="setup-local" class="panel" autocomplete="off" hidden>
+    <h2>Play on this device</h2>
+    <div class="row">
+      <span class="label">Players</span>
+      <div class="stepper">
+        <button type="button" id="l-minus" aria-label="Fewer players">−</button>
+        <span id="l-count">1</span>
+        <button type="button" id="l-plus" aria-label="More players">+</button>
+      </div>
+    </div>
+    <div id="l-names"></div>
+    <div class="row">
+      <span class="label">Holes</span>
+      <div class="seg" id="l-holes"></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="secondary" data-back>Back</button>
+      <button type="submit" class="primary">Tee off</button>
+    </div>
+  </form>
+
+  <form id="setup-online" class="panel" autocomplete="off" hidden>
+    <h2>Play online</h2>
+    <p class="sub">You’ll get a link to send to up to 3 friends.</p>
+    <div class="row">
+      <label class="label" for="o-name">Your name</label>
+      <input id="o-name" maxlength="16" placeholder="Your name" required>
+    </div>
+    <div class="row">
+      <span class="label">Holes</span>
+      <div class="seg" id="o-holes"></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="secondary" data-back>Back</button>
+      <button type="submit" class="primary">Create round</button>
+    </div>
+  </form>
+
+  <form id="join" class="panel" autocomplete="off" hidden>
+    <h2>Join the round</h2>
+    <p class="sub" id="j-sub">Enter your name to join.</p>
+    <div class="row">
+      <label class="label" for="j-name">Your name</label>
+      <input id="j-name" maxlength="16" placeholder="Your name" required>
+    </div>
+    <p class="error" id="j-error" hidden></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="j-menu">Menu</button>
+      <button type="submit" class="primary" id="j-go">Join</button>
+    </div>
+  </form>
+
+  <section id="lobby" class="panel" hidden>
+    <h2>Round <span id="lb-code" class="code"></span></h2>
+    <p class="sub">Send this link to friends. Up to 4 players.</p>
+    <div class="share">
+      <input id="lb-link" readonly aria-label="Share link">
+      <button type="button" id="lb-copy">Copy</button>
+    </div>
+    <ul id="lb-players" class="players"></ul>
+    <div class="row">
+      <span class="label">Holes</span>
+      <div class="seg" id="lb-holes"></div>
+    </div>
+    <p class="note" id="lb-note"></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="lb-leave">Leave</button>
+      <button type="button" class="primary" id="lb-start">Start round</button>
+    </div>
+  </section>
+
+  <section id="card" class="panel wide" hidden>
+    <h2 id="c-title">Scorecard</h2>
+    <div class="table-wrap"><table id="c-table"></table></div>
+    <p class="note" id="c-note"></p>
+    <div class="actions">
+      <span></span>
+      <button type="button" class="primary" id="c-next">Next hole</button>
+    </div>
+  </section>
+
+  <section id="final" class="panel wide" hidden>
+    <h2 id="f-title">Round over</h2>
+    <p class="sub" id="f-sub"></p>
+    <div class="table-wrap"><table id="f-table"></table></div>
+    <p class="note" id="f-note"></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="f-menu">Menu</button>
+      <button type="button" class="primary" id="f-rematch">Rematch</button>
+    </div>
+  </section>
+
+  <div id="pass" class="pass" hidden>
+    <div>
+      <span class="dot" id="p-dot"></span>
+      <div class="pass-title">Pass to <span id="p-name"></span></div>
+      <div class="note">Tap when you’re ready</div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <div id="rotate">
+    <div>
+      <div class="icon">⟳</div>
+      Rotate your phone to landscape to play.
+    </div>
+  </div>
+  <noscript>This game needs JavaScript.</noscript>
+
+  <!-- Plain scripts (not modules) so double-clicking index.html works from file:// -->
+  <script src="js/version.js?v=2026.12.19.18"></script>
+  <script src="shared/config.js?v=2026.12.19.18"></script>
+  <script src="shared/holes.js?v=2026.12.19.18"></script>
+  <script src="shared/physics.js?v=2026.12.19.18"></script>
+  <script src="shared/rules.js?v=2026.12.19.18"></script>
+  <script src="../../portal/online.js?v=2026.12.19.18"></script>
+  <script src="js/audio.js?v=2026.12.19.18"></script>
+  <script src="js/game.js?v=2026.12.19.18"></script>
+</body>
+</html>
