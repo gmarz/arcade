@@ -14,19 +14,6 @@
       ]
     },
     {
-      "id": "floor-is-lava",
-      "title": "Floor Is Lava",
-      "description": "The living room floor has turned to lava. Hop from couch to bookshelf to pillow pile across 15 levels, with one button: tap to hop, hold to leap.",
-      "url": "games/floor-is-lava/",
-      "thumbnail": "games/floor-is-lava/thumbnail.png",
-      "orientation": "landscape",
-      "players": "1",
-      "tags": [
-        "platformer",
-        "one button"
-      ]
-    },
-    {
       "id": "pocket-links",
       "title": "Pocket Links",
       "description": "Nine holes of top-down golf with a three-click swing, wind, water, and doglegs. Play alone, pass the device to friends, or send a link to play online.",
@@ -38,6 +25,19 @@
         "sports",
         "golf",
         "online"
+      ]
+    },
+    {
+      "id": "floor-is-lava",
+      "title": "Floor Is Lava",
+      "description": "The living room floor has turned to lava. Hop from couch to bookshelf to pillow pile across 15 levels, with one button: tap to hop, hold to leap.",
+      "url": "games/floor-is-lava/",
+      "thumbnail": "games/floor-is-lava/thumbnail.png",
+      "orientation": "landscape",
+      "players": "1",
+      "tags": [
+        "platformer",
+        "one button"
       ]
     }
   ]
