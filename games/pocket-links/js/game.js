@@ -138,6 +138,8 @@
     Sound.click();
     if (!onlineOk) return;
     $('o-name').value = store.get(NAMES_KEY, [])[0] || '';
+    $('o-code').value = '';
+    onlineError(null);
     renderOnlineHoles();
     showPanel('setup-online');
     $('o-name').focus();
@@ -211,6 +213,8 @@
       onError(e) {
         if (['not-found', 'bad-token', 'expired', 'started', 'full'].includes(e.error)) {
           if (mode === 'online' && shown && e.error === 'expired') { toast(e.message, 5000); goMenu(); return; }
+          // Joining by code: say what went wrong right there.
+          if (!$('setup-online').hidden) { onlineError(e.message); return; }
           openJoin(e.message);
           return;
         }
@@ -222,15 +226,35 @@
     return net;
   }
 
-  $('setup-online').addEventListener('submit', (e) => {
-    e.preventDefault();
-    Sound.click();
-    const name = $('o-name').value.trim().slice(0, 16) || 'Player 1';
+  function onlineName() {
+    const name = $('o-name').value.trim().slice(0, 16) || 'Player';
     const names = store.get(NAMES_KEY, []);
     names[0] = name;
     store.set(NAMES_KEY, names);
-    connectOnline().create(name, { holes: localSetup.holes });
-  });
+    return name;
+  }
+  function onlineError(msg) {
+    $('o-error').hidden = !msg;
+    $('o-error').textContent = msg || '';
+  }
+  function createRound() {
+    Sound.click();
+    onlineError(null);
+    connectOnline().create(onlineName(), { holes: localSetup.holes });
+  }
+  // Codes are letters and digits; spaces and dashes typed along with them are ignored.
+  function joinByCode() {
+    Sound.click();
+    const code = $('o-code').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 4) { onlineError('Round codes are 4 letters and numbers.'); $('o-code').focus(); return; }
+    onlineError(null);
+    connectOnline().join(code, onlineName());
+  }
+  $('o-create').onclick = createRound;
+  $('o-join').onclick = joinByCode;
+  $('o-code').addEventListener('input', () => onlineError(null));
+  $('o-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); joinByCode(); } });
+  $('setup-online').addEventListener('submit', (e) => e.preventDefault());
 
   function openJoin(error) {
     mode = 'online';
@@ -261,6 +285,7 @@
   function renderLobby(r) {
     showPanel('lobby');
     $('lb-code').textContent = r.code;
+    $('lb-sub').textContent = `Send this link, or have friends choose Play online and enter ${r.code}. Up to 4 players.`;
     $('lb-link').value = Online.linkFor(r.code);
     const list = $('lb-players');
     list.replaceChildren(...r.seats.map((s, i) => {

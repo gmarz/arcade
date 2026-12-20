@@ -34,8 +34,10 @@ happens on the GitHub Pages copy of the arcade.
   Ten strokes on a hole picks you up with 10.
 - Everyone tees off in order, then whoever is farthest from the hole plays.
 
-**Online:** choose "Play online", enter your name, pick 1, 3, or 9 holes, and
-send the link. Friends open it and join (up to 4); you start the round. If
+**Online:** choose "Play online" and enter your name. To start a round, pick
+1, 3, or 9 holes and create it; you get a 4-character code and a link. Friends
+either open the link, or choose "Play online" and type the code under "Join a
+round" (up to 4 players). You start the round when everyone's in. If
 someone's connection drops, they reopen the link to get their seat back. If the
 player whose turn it is has been away for a minute, the host gets a button to
 skip them (they score 10 on that hole). The server runs every shot with the

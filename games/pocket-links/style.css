@@ -167,6 +167,19 @@ button.big { font-size: 20px; padding: 13px 18px; }
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);
 }
 
+.choice {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.choice h3 { margin: 0; font-size: 18px; font-weight: 900; }
+.choice .note { text-align: left; margin: 2px 0 6px; }
+.choice .row { margin: 8px 0 4px; }
+.wide-btn { width: 100%; margin-top: 4px; }
+#o-code { text-transform: uppercase; letter-spacing: 0.12em; font-weight: 800; }
+
 .share { display: flex; gap: 8px; margin: 6px 0 12px; }
 .share input { font-size: 14px; }
 .code { color: #ffd23f; letter-spacing: 0.1em; }
